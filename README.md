@@ -151,6 +151,7 @@ carpool/
 
 ---
 
+
 ## Prossimi sviluppi possibili
 
 - [ ] Notifiche email/push quando un equipaggio viene confermato
