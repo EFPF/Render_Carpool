@@ -1,0 +1,210 @@
+"use client";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/app/lib/store";
+import { api, CrewGroup, LOCATION_COLORS } from "@/app/lib/api";
+import { getWeekDates, DAYS_FULL_IT, weekLabel } from "@/app/lib/dates";
+
+export default function EquipaggiPage() {
+  const { user, loadMe } = useAuthStore();
+  const router = useRouter();
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [sede, setSede] = useState("ARC");
+  const [maxPax, setMaxPax] = useState(5);
+  const [crews, setCrews] = useState<CrewGroup[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+  const [overrideDriver, setOverrideDriver] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    loadMe().then(() => {
+      if (!useAuthStore.getState().user) router.push("/login");
+    });
+  }, [loadMe, router]);
+
+  useEffect(() => {
+    const handler = (e: Event) => setSede((e as CustomEvent).detail);
+    window.addEventListener("sedeChange", handler);
+    return () => window.removeEventListener("sedeChange", handler);
+  }, []);
+
+  const dates = getWeekDates(weekOffset);
+
+  const loadCrews = useCallback(async (date: string) => {
+    setLoading(true);
+    try {
+      const result = await api.suggestCrews(date, sede, maxPax);
+      setCrews(result);
+    } finally {
+      setLoading(false);
+    }
+  }, [sede, maxPax]);
+
+  const [selectedDate, setSelectedDate] = useState<string>(dates[0]);
+
+  useEffect(() => {
+    setSelectedDate(dates[0]);
+  }, [weekOffset]); // eslint-disable-line
+
+  useEffect(() => {
+    if (user) loadCrews(selectedDate);
+  }, [user, selectedDate, sede, maxPax]); // eslint-disable-line
+
+  if (!user) return null;
+
+  const crewKey = (c: CrewGroup) => `${c.date}-${c.location_code}-${c.crew_index}`;
+
+  const handleSave = async (crew: CrewGroup) => {
+    const key = crewKey(crew);
+    const driverId = overrideDriver[key] ?? crew.suggested_driver_id;
+    if (!driverId) return alert("Nessun guidatore selezionato");
+    setSaving(key);
+    try {
+      await api.saveCrew({
+        date: crew.date,
+        location_code: crew.location_code,
+        work_site_code: crew.work_site_code,
+        driver_user_id: driverId,
+        member_user_ids: crew.members.map((m) => m.user_id),
+      });
+      setSavedKeys((prev) => new Set([...prev, key]));
+    } catch (e: unknown) {
+      alert((e as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const colors = (code: string) => LOCATION_COLORS[code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: code };
+
+  return (
+    <div className="space-y-4">
+      {/* Controls */}
+      <div className="flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setWeekOffset((w) => Math.max(0, w - 1))} disabled={weekOffset === 0} className="btn-secondary px-3 py-1.5 disabled:opacity-30">‹</button>
+          <span className="text-sm font-semibold text-gray-800">{weekLabel(weekOffset)}</span>
+          <button onClick={() => setWeekOffset((w) => Math.min(2, w + 1))} disabled={weekOffset === 2} className="btn-secondary px-3 py-1.5 disabled:opacity-30">›</button>
+        </div>
+        <div className="flex gap-2 items-center flex-wrap">
+          <select value={maxPax} onChange={(e) => setMaxPax(Number(e.target.value))} className="input w-auto text-xs">
+            <option value={5}>Max 5 persone/auto</option>
+            <option value={4}>Max 4 persone/auto</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Day selector */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {dates.map((d, i) => (
+          <button
+            key={d}
+            onClick={() => setSelectedDate(d)}
+            className={`px-4 py-2 rounded-xl text-sm whitespace-nowrap transition-colors ${
+              selectedDate === d ? "bg-blue-600 text-white font-medium shadow" : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
+            }`}
+          >
+            {DAYS_FULL_IT[i]} <span className="opacity-60 text-xs">{d.slice(8)}</span>
+          </button>
+        ))}
+      </div>
+
+      {loading && <div className="card py-12 text-center text-gray-400 text-sm">Calcolo equipaggi...</div>}
+
+      {!loading && crews.length === 0 && (
+        <div className="card py-12 text-center">
+          <p className="text-gray-400 text-sm">Nessuna disponibilità per questo giorno</p>
+        </div>
+      )}
+
+      {/* Crew cards */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {crews.map((crew) => {
+          const key = crewKey(crew);
+          const c = colors(crew.location_code);
+          const isSaved = savedKeys.has(key);
+          const driverId = overrideDriver[key] ?? crew.suggested_driver_id;
+
+          return (
+            <div key={key} className={`card space-y-3 ${isSaved ? "ring-2 ring-green-400" : ""}`}>
+              {/* Header */}
+              <div className="flex items-center justify-between">
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${c.bg} ${c.text} ${c.border}`}>
+                  {c.label}
+                  {crew.crew_index > 0 && <span className="ml-1 opacity-60">#{crew.crew_index + 1}</span>}
+                </span>
+                <span className="text-xs text-gray-400">{crew.members.length} persone</span>
+              </div>
+
+              {/* Members */}
+              <ul className="space-y-1.5">
+                {crew.members.map((m) => {
+                  const isDriver = m.user_id === driverId;
+                  return (
+                    <li
+                      key={m.user_id}
+                      className={`flex items-center gap-2 p-2 rounded-lg text-sm transition-colors ${
+                        isDriver ? "bg-blue-50 border border-blue-200" : "bg-gray-50"
+                      }`}
+                    >
+                      {m.has_car ? (
+                        <button
+                          onClick={() => setOverrideDriver((prev) => ({ ...prev, [key]: m.user_id }))}
+                          title="Scegli come guidatore"
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                            isDriver ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-400 hover:bg-blue-200"
+                          }`}
+                        >
+                          G
+                        </button>
+                      ) : (
+                        <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-300 text-xs">🚶</div>
+                      )}
+                      <span className="flex-1 font-medium text-gray-800">{m.name}</span>
+                      <span className="text-xs text-gray-400">G:{m.g_factor}%</span>
+                      {m.is_driver_volunteer && !isDriver && (
+                        <span className="text-xs text-emerald-600" title="Volontario">★</span>
+                      )}
+                      {m.late_departure && (
+                        <span className="text-xs text-amber-500" title={`Uscita tardiva: ${m.late_departure}`}>⚠</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {/* Footer */}
+              <div className="pt-1 border-t border-gray-100 flex items-center justify-between gap-2">
+                {isSaved ? (
+                  <span className="text-xs text-green-600 font-medium flex items-center gap-1">✓ Equipaggio salvato</span>
+                ) : (
+                  <span className="text-xs text-gray-400">
+                    {driverId ? `Guidatore: ${crew.members.find(m => m.user_id === driverId)?.name}` : "Nessun guidatore"}
+                  </span>
+                )}
+                <button
+                  onClick={() => handleSave(crew)}
+                  disabled={saving === key || isSaved}
+                  className="btn-primary text-xs px-3 py-1.5 disabled:opacity-40"
+                >
+                  {saving === key ? "..." : isSaved ? "Salvato" : "Salva"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Info note */}
+      <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-700 space-y-1">
+        <p className="font-medium">Come funziona il suggerimento guidatore</p>
+        <p className="text-xs text-blue-600">
+          Il sistema suggerisce chi ha il <strong>Fattore G più basso</strong> (ha guidato meno in proporzione
+          alle presenze). Clicca sulla <strong>G</strong> accanto a un membro per sovrascrivere.
+          I volontari espliciti (★) hanno la precedenza sul calcolo automatico.
+        </p>
+      </div>
+    </div>
+  );
+}

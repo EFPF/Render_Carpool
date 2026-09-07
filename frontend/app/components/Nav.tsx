@@ -1,0 +1,90 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useAuthStore } from "@/app/lib/store";
+
+const links = [
+  { href: "/",           label: "Disponibilità" },
+  { href: "/equipaggi",  label: "Equipaggi"    },
+  { href: "/fattore-g",  label: "Fattore G"    },
+  { href: "/storico",    label: "Storico"       },
+  { href: "/impostazioni", label: "Profilo"    },
+];
+
+export default function Nav() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, logout, loadMe } = useAuthStore();
+  const [sede, setSede] = useState<"ARC" | "TRI">("ARC");
+
+  useEffect(() => { loadMe(); }, [loadMe]);
+
+  // expose sede globally via custom event so pages can listen
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("sedeChange", { detail: sede }));
+  }, [sede]);
+
+  if (!user) return null; // login page handles its own layout
+
+  return (
+    <header className="bg-white border-b border-gray-100 shadow-sm sticky top-0 z-40">
+      <div className="max-w-5xl mx-auto px-4">
+        {/* Top bar */}
+        <div className="flex items-center justify-between h-14">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path d="M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h11a2 2 0 012 2v3m-4 9h8a2 2 0 002-2v-5a2 2 0 00-2-2h-8a2 2 0 00-2 2v5a2 2 0 002 2z" />
+                <circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" />
+              </svg>
+            </div>
+            <span className="font-semibold text-gray-900 text-sm hidden sm:block">CarPool Manager</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Sede selector */}
+            <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium">
+              {(["ARC", "TRI"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSede(s)}
+                  className={`px-3 py-1.5 transition-colors ${sede === s ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+
+            <span className="hidden sm:block text-sm text-gray-600">{user.name}</span>
+            <button
+              onClick={() => { logout(); router.replace("/login"); }}
+              className="btn-ghost text-xs"
+            >Esci</button>
+          </div>
+        </div>
+
+        {/* Tab nav */}
+        <nav className="flex gap-1 -mb-px overflow-x-auto">
+          {links.map((l) => {
+            const active = pathname === l.href;
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                className={`whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
+                  active
+                    ? "border-blue-600 text-blue-600 font-medium"
+                    : "border-transparent text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                {l.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}

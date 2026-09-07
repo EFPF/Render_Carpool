@@ -1,0 +1,146 @@
+from pydantic import BaseModel, EmailStr
+from typing import Optional, List
+from datetime import date, datetime
+
+
+# ── Auth ──────────────────────────────────────────────────────────────────────
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+class TokenData(BaseModel):
+    user_id: Optional[int] = None
+
+
+# ── User ──────────────────────────────────────────────────────────────────────
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    name: str
+    password: str
+    has_car: bool = True
+    max_passengers: int = 5
+    home_location: Optional[str] = None
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    has_car: Optional[bool] = None
+    max_passengers: Optional[int] = None
+    home_location: Optional[str] = None
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    name: str
+    has_car: bool
+    max_passengers: int
+    home_location: Optional[str]
+    is_active: bool
+    is_admin: bool = False
+
+    model_config = {"from_attributes": True}
+
+
+# ── Location ──────────────────────────────────────────────────────────────────
+
+class LocationOut(BaseModel):
+    id: int
+    code: str
+    name: str
+    color_class: str
+    hex_color: str
+
+    model_config = {"from_attributes": True}
+
+
+# ── Availability ──────────────────────────────────────────────────────────────
+
+class AvailabilityCreate(BaseModel):
+    user_id: Optional[int] = None
+    location_code: str
+    work_site_code: str
+    date: date
+    is_driver_volunteer: bool = False
+    late_departure: Optional[str] = None  # "HH:MM"
+
+class AvailabilityUpdate(BaseModel):
+    location_code: Optional[str] = None
+    is_driver_volunteer: Optional[bool] = None
+    late_departure: Optional[str] = None
+
+class AvailabilityOut(BaseModel):
+    id: int
+    user_id: int
+    user_name: str
+    location_code: str
+    location_name: str
+    location_color: str
+    work_site_code: str
+    date: date
+    is_driver_volunteer: bool
+    late_departure: Optional[str]
+
+    model_config = {"from_attributes": True}
+
+
+# ── Crews ─────────────────────────────────────────────────────────────────────
+
+class CrewMemberOut(BaseModel):
+    user_id: int
+    name: str
+    has_car: bool
+    is_driver_volunteer: bool
+    g_factor: float
+    is_suggested_driver: bool
+    late_departure: Optional[str]
+
+class CrewGroupOut(BaseModel):
+    date: date
+    location_code: str
+    location_name: str
+    location_color: str
+    work_site_code: str
+    members: List[CrewMemberOut]
+    suggested_driver_id: Optional[int]
+    crew_index: int  # when location > max_pax, multiple crews form
+
+class SaveCrewRequest(BaseModel):
+    date: date
+    location_code: str
+    work_site_code: str
+    driver_user_id: int
+    member_user_ids: List[int]
+    notes: Optional[str] = None
+
+class SavedCrewOut(BaseModel):
+    id: int
+    date: date
+    location_code: str
+    work_site_code: str
+    driver_user_id: Optional[int]
+    saved_at: datetime
+    members: List[UserOut]
+
+    model_config = {"from_attributes": True}
+
+
+# ── Stats ─────────────────────────────────────────────────────────────────────
+
+class UserStats(BaseModel):
+    user_id: int
+    name: str
+    has_car: bool
+    times_driven: int
+    times_available: int
+    g_factor: float          # 0–100 percentage
+    weighted_drives: float   # sum of weight factors
+
+class WeekRange(BaseModel):
+    start: date
+    end: date
+    label: str
