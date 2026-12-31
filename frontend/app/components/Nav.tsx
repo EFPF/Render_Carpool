@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "@/app/lib/store";
+import { api, WorkSiteInfo } from "@/app/lib/api";
 
 const links = [
   { href: "/",           label: "Disponibilità" },
@@ -17,9 +18,28 @@ export default function Nav() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, loadMe } = useAuthStore();
-  const [sede, setSede] = useState<"ARC" | "TRI">("ARC");
+  const [sede, setSede] = useState("ARC");
+  const [workSites, setWorkSites] = useState<WorkSiteInfo[]>([]);
+  const [workSiteError, setWorkSiteError] = useState("");
 
   useEffect(() => { loadMe(); }, [loadMe]);
+
+  useEffect(() => {
+    if (user?.default_work_site) setSede(user.default_work_site);
+  }, [user?.default_work_site]);
+
+  useEffect(() => {
+    const loadWorkSites = () => {
+      api.workSites().then((items) => {
+        setWorkSites(items);
+        setSede((current) => items.some((site) => site.code === current) ? current : (items[0]?.code ?? ""));
+        setWorkSiteError("");
+      }).catch((e: unknown) => setWorkSiteError((e as Error).message));
+    };
+    loadWorkSites();
+    window.addEventListener("workSitesChanged", loadWorkSites);
+    return () => window.removeEventListener("workSitesChanged", loadWorkSites);
+  }, [user]);
 
   // expose sede globally via custom event so pages can listen
   useEffect(() => {
@@ -46,16 +66,18 @@ export default function Nav() {
           <div className="flex items-center gap-2">
             {/* Sede selector */}
             <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium">
-              {(["ARC", "TRI"] as const).map((s) => (
+              {workSites.map((site) => (
                 <button
-                  key={s}
-                  onClick={() => setSede(s)}
-                  className={`px-3 py-1.5 transition-colors ${sede === s ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
+                  key={site.code}
+                  title={site.code}
+                  onClick={() => setSede(site.code)}
+                  className={`px-3 py-1.5 transition-colors ${sede === site.code ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
                 >
-                  {s}
+                  {site.name}
                 </button>
               ))}
             </div>
+            {workSiteError && <span role="alert" className="text-xs text-red-600">{workSiteError}</span>}
 
             <span className="hidden sm:block text-sm text-gray-600">{user.name}</span>
             <button

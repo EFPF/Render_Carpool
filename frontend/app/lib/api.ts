@@ -7,6 +7,7 @@ export interface User {
   has_car: boolean;
   max_passengers: number;
   home_location: string | null;
+  default_work_site: string | null;
   is_active: boolean;
   is_admin: boolean;
 }
@@ -60,6 +61,11 @@ export interface LocationInfo {
   name: string;
   color_class: string;
   hex_color: string;
+}
+
+export interface WorkSiteInfo {
+  code: string;
+  name: string;
 }
 
 export interface SaveCrewPayload {
@@ -135,7 +141,7 @@ export const api = {
 
   register: (data: {
     email: string; name: string; password: string;
-    has_car: boolean; max_passengers: number; home_location?: string;
+    has_car: boolean; max_passengers: number; home_location?: string; default_work_site?: string | null;
   }) => apiFetch<User>("/auth/register", { method: "POST", body: JSON.stringify(data) }),
 
   // users
@@ -143,7 +149,7 @@ export const api = {
   adminUsers: () => apiFetch<User[]>("/users/admin"),
   createUser: (data: {
     email: string; name: string; password: string; has_car: boolean;
-    max_passengers: number; home_location: string | null;
+    max_passengers: number; home_location: string | null; default_work_site: string | null;
   }) => apiFetch<User>("/users", { method: "POST", body: JSON.stringify(data) }),
   deactivateUser: (userId: number) =>
     apiFetch<User>(`/users/admin/${userId}/deactivate`, { method: "PATCH" }),
@@ -194,6 +200,13 @@ export const api = {
     apiFetch<LocationInfo>("/stats/locations", { method: "POST", body: JSON.stringify(data) }),
   renameLocation: (code: string, name: string) =>
     apiFetch<LocationInfo>(`/stats/locations/${encodeURIComponent(code)}`, {
+      method: "PATCH", body: JSON.stringify({ name }),
+    }),
+  workSites: () => apiFetch<WorkSiteInfo[]>("/work-sites"),
+  createWorkSite: (data: WorkSiteInfo) =>
+    apiFetch<WorkSiteInfo>("/work-sites", { method: "POST", body: JSON.stringify(data) }),
+  renameWorkSite: (code: string, name: string) =>
+    apiFetch<WorkSiteInfo>(`/work-sites/${encodeURIComponent(code)}`, {
       method: "PATCH", body: JSON.stringify({ name }),
     }),
 };

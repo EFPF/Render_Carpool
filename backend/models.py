@@ -17,6 +17,7 @@ class User(Base):
     has_car = Column(Boolean, default=True)
     max_passengers = Column(Integer, default=5)  # 4 or 5
     home_location = Column(String, nullable=True)  # VB, TR, IS, ARC, TRI
+    default_work_site = Column(String(10), nullable=True)
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, server_default=func.now())

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from database import get_db
-from models import DESTINATION_ONLY_LOCATION_CODES, User
+from models import DESTINATION_ONLY_LOCATION_CODES, User, WorkSite
 from schemas import UserCreate, UserOut, UserUpdate
 from auth import get_admin_user, get_current_user, hash_password
 
@@ -45,6 +45,12 @@ async def create_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="ARC è una sede di arrivo e non un luogo di partenza",
         )
+    if data.default_work_site:
+        site_result = await db.execute(
+            select(WorkSite).where(WorkSite.code == data.default_work_site)
+        )
+        if site_result.scalar_one_or_none() is None:
+            raise HTTPException(status_code=400, detail="Sede di lavoro non trovata")
     user = User(
         email=data.email,
         name=data.name,
@@ -52,6 +58,7 @@ async def create_user(
         has_car=data.has_car,
         max_passengers=data.max_passengers,
         home_location=data.home_location,
+        default_work_site=data.default_work_site,
     )
     db.add(user)
     try:
@@ -113,6 +120,12 @@ async def update_me(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="ARC è una sede di arrivo e non un luogo di partenza",
         )
+    if data.default_work_site:
+        site_result = await db.execute(
+            select(WorkSite).where(WorkSite.code == data.default_work_site)
+        )
+        if site_result.scalar_one_or_none() is None:
+            raise HTTPException(status_code=400, detail="Sede di lavoro non trovata")
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(current_user, field, value)
     await db.commit()

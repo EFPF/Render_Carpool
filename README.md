@@ -99,7 +99,8 @@ npm run dev
 
 ### ⚙️ Profilo
 - Nome, auto sì/no, capienza max (4 o 5), luogo abituale
-- Gli amministratori possono aggiungere luoghi di partenza, modificarne i nomi e gestire gli utenti nelle impostazioni
+- Sede di lavoro predefinita selezionabile e salvata nel profilo
+- Gli amministratori possono aggiungere luoghi di partenza e sedi di arrivo, modificarne i nomi e gestire gli utenti nelle impostazioni
 - Gli account rimossi vengono disattivati; disponibilità e storico restano conservati
 
 ---

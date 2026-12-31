@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, Availability, LocationInfo, LOCATION_COLORS, getToken } from "@/app/lib/api";
+import { api, Availability, LocationInfo, LOCATION_COLORS, WorkSiteInfo, getToken } from "@/app/lib/api";
 import { getWeekDates, weekLabel, DAYS_IT, DAYS_FULL_IT } from "@/app/lib/dates";
 import AvailCell from "@/app/components/AvailCell";
 import AvailModal from "@/app/components/AvailModal";
@@ -14,6 +14,7 @@ export default function Home() {
   const [sede, setSede] = useState("ARC");
   const [availabilities, setAvailabilities] = useState<Availability[]>([]);
   const [locations, setLocations] = useState<LocationInfo[]>([]);
+  const [workSites, setWorkSites] = useState<WorkSiteInfo[]>([]);
   const [users, setUsers] = useState<{ id: number; name: string; has_car: boolean; home_location: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{ open: boolean; date: string; dayIndex: number; userId?: number; userName?: string } | null>(null);
@@ -40,14 +41,16 @@ export default function Home() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [avails, userList, locationList] = await Promise.all([
+      const [avails, userList, locationList, workSiteList] = await Promise.all([
         api.getAvailabilities(sede, dates[0], dates[4]),
         api.listUsers(),
         api.locations(),
+        api.workSites(),
       ]);
       setAvailabilities(avails);
       setUsers(userList);
       setLocations(locationList);
+      setWorkSites(workSiteList);
     } finally {
       setLoading(false);
     }
@@ -195,6 +198,7 @@ export default function Home() {
           onClose={() => setModal(null)}
           onSaved={loadData}
           workSite={sede}
+          workSiteName={workSites.find((site) => site.code === sede)?.name}
           date={modal.date}
           dayIndex={modal.dayIndex}
           existing={existingForModal}

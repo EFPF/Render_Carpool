@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from database import engine, Base, ensure_schema
-from routers import auth, users, availability, crews, stats
+from routers import auth, users, availability, crews, stats, work_sites
 import seed
 
 
@@ -36,6 +36,7 @@ app.include_router(users.router, prefix="/api/users", tags=["users"])
 app.include_router(availability.router, prefix="/api/availability", tags=["availability"])
 app.include_router(crews.router, prefix="/api/crews", tags=["crews"])
 app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
+app.include_router(work_sites.router, prefix="/api/work-sites", tags=["work-sites"])
 
 
 @app.get("/api/health")

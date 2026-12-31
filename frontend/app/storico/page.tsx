@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, LocationInfo, LOCATION_COLORS } from "@/app/lib/api";
+import { api, LocationInfo, LOCATION_COLORS, WorkSiteInfo } from "@/app/lib/api";
 import { formatDate } from "@/app/lib/dates";
 
 interface HistoryEntry {
@@ -19,6 +19,7 @@ export default function StoricoPage() {
   const router = useRouter();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [locations, setLocations] = useState<LocationInfo[]>([]);
+  const [workSites, setWorkSites] = useState<WorkSiteInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterSede, setFilterSede] = useState("");
 
@@ -30,9 +31,10 @@ export default function StoricoPage() {
 
   useEffect(() => {
     if (user) {
-      Promise.all([api.crewHistory(filterSede || undefined), api.locations()]).then(([data, locationList]) => {
+      Promise.all([api.crewHistory(filterSede || undefined), api.locations(), api.workSites()]).then(([data, locationList, workSiteList]) => {
         setHistory(data as HistoryEntry[]);
         setLocations(locationList);
+        setWorkSites(workSiteList);
         setLoading(false);
       });
     }
@@ -46,8 +48,7 @@ export default function StoricoPage() {
         <h1 className="text-lg font-semibold text-gray-900">Storico equipaggi</h1>
         <select value={filterSede} onChange={(e) => setFilterSede(e.target.value)} className="input w-auto text-sm">
           <option value="">Tutte le sedi</option>
-          <option value="ARC">Arcugnano</option>
-          <option value="TRI">Trissino</option>
+          {workSites.map((site) => <option key={site.code} value={site.code}>{site.name}</option>)}
         </select>
       </div>
 
@@ -67,6 +68,7 @@ export default function StoricoPage() {
             ...(LOCATION_COLORS[entry.location_code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: entry.location_code }),
             label: location?.name ?? LOCATION_COLORS[entry.location_code]?.label ?? entry.location_code,
           };
+          const workSiteName = workSites.find((site) => site.code === entry.work_site_code)?.name ?? entry.work_site_code;
           const driver = entry.members.find((m) => m.is_driver);
           return (
             <div key={entry.id} className="card">
@@ -75,7 +77,7 @@ export default function StoricoPage() {
                   <span className={`text-xs px-2.5 py-1 rounded-full border font-medium ${c.bg} ${c.text} ${c.border}`}>{c.label}</span>
                   <div>
                     <p className="text-sm font-semibold text-gray-800">{formatDate(entry.date)}</p>
-                    <p className="text-xs text-gray-400">Sede {entry.work_site_code} · Salvato {new Date(entry.saved_at).toLocaleDateString("it-IT")}</p>
+                    <p className="text-xs text-gray-400">Sede {workSiteName} · Salvato {new Date(entry.saved_at).toLocaleDateString("it-IT")}</p>
                   </div>
                 </div>
                 {driver && (

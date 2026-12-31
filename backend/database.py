@@ -25,3 +25,7 @@ async def ensure_schema():
             await conn.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0"
             )
+        if "default_work_site" not in column_names:
+            await conn.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN default_work_site VARCHAR(10)"
+            )

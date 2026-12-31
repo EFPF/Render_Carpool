@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, LOCATION_COLORS, LocationInfo, User } from "@/app/lib/api";
+import { api, LOCATION_COLORS, LocationInfo, User, WorkSiteInfo } from "@/app/lib/api";
 
 export default function ImpostazioniPage() {
   const { user, loadMe } = useAuthStore();
@@ -11,10 +11,15 @@ export default function ImpostazioniPage() {
   const [hasCar, setHasCar] = useState(true);
   const [maxPax, setMaxPax] = useState(5);
   const [homeLoc, setHomeLoc] = useState("VB");
+  const [defaultWorkSite, setDefaultWorkSite] = useState("ARC");
   const [locations, setLocations] = useState<LocationInfo[]>([]);
   const [newLocationCode, setNewLocationCode] = useState("");
   const [newLocationName, setNewLocationName] = useState("");
   const [locationNames, setLocationNames] = useState<Record<string, string>>({});
+  const [workSites, setWorkSites] = useState<WorkSiteInfo[]>([]);
+  const [newWorkSiteCode, setNewWorkSiteCode] = useState("");
+  const [newWorkSiteName, setNewWorkSiteName] = useState("");
+  const [workSiteNames, setWorkSiteNames] = useState<Record<string, string>>({});
   const [adminUsers, setAdminUsers] = useState<User[]>([]);
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
@@ -22,6 +27,7 @@ export default function ImpostazioniPage() {
   const [newUserHasCar, setNewUserHasCar] = useState(true);
   const [newUserMaxPax, setNewUserMaxPax] = useState(5);
   const [newUserHomeLocation, setNewUserHomeLocation] = useState("");
+  const [newUserDefaultWorkSite, setNewUserDefaultWorkSite] = useState("");
   const [creatingUser, setCreatingUser] = useState(false);
   const [deactivatingUserId, setDeactivatingUserId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -36,6 +42,7 @@ export default function ImpostazioniPage() {
       setHasCar(u.has_car);
       setMaxPax(u.max_passengers);
       setHomeLoc(u.home_location ?? "VB");
+      setDefaultWorkSite(u.default_work_site ?? "ARC");
       if (u.is_admin) {
         api.adminUsers().then(setAdminUsers).catch((e: unknown) => setError((e as Error).message));
       }
@@ -44,6 +51,10 @@ export default function ImpostazioniPage() {
       setLocations(items);
       setNewUserHomeLocation((current) => current || items[0]?.code || "");
     }).catch((e: unknown) => setError((e as Error).message));
+    api.workSites().then((items) => {
+      setWorkSites(items);
+      setNewUserDefaultWorkSite((current) => current || items[0]?.code || "");
+    }).catch((e: unknown) => setError((e as Error).message));
   }, [loadMe, router]);
 
   if (!user) return null;
@@ -51,7 +62,13 @@ export default function ImpostazioniPage() {
   const handleSave = async () => {
     setSaving(true); setError(""); setSaved(false);
     try {
-      await api.updateMe({ name, has_car: hasCar, max_passengers: maxPax, home_location: homeLoc });
+      await api.updateMe({
+        name,
+        has_car: hasCar,
+        max_passengers: maxPax,
+        home_location: homeLoc,
+        default_work_site: defaultWorkSite,
+      });
       await loadMe();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -96,6 +113,42 @@ export default function ImpostazioniPage() {
     }
   };
 
+  const handleAddWorkSite = async () => {
+    setError("");
+    try {
+      const workSite = await api.createWorkSite({
+        code: newWorkSiteCode.trim().toUpperCase(),
+        name: newWorkSiteName.trim(),
+      });
+      setWorkSites((current) => [...current, workSite].sort((a, b) => a.name.localeCompare(b.name)));
+      setNewWorkSiteCode("");
+      setNewWorkSiteName("");
+      window.dispatchEvent(new Event("workSitesChanged"));
+    } catch (e: unknown) {
+      setError((e as Error).message);
+    }
+  };
+
+  const handleRenameWorkSite = async (workSite: WorkSiteInfo) => {
+    const name = (workSiteNames[workSite.code] ?? workSite.name).trim();
+    setError("");
+    try {
+      const updated = await api.renameWorkSite(workSite.code, name);
+      setWorkSites((current) =>
+        current.map((item) => item.code === updated.code ? updated : item)
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setWorkSiteNames((current) => {
+        const next = { ...current };
+        delete next[workSite.code];
+        return next;
+      });
+      window.dispatchEvent(new Event("workSitesChanged"));
+    } catch (e: unknown) {
+      setError((e as Error).message);
+    }
+  };
+
   const handleAddUser = async () => {
     setCreatingUser(true);
     setError("");
@@ -107,6 +160,7 @@ export default function ImpostazioniPage() {
         has_car: newUserHasCar,
         max_passengers: newUserMaxPax,
         home_location: newUserHomeLocation || null,
+        default_work_site: newUserDefaultWorkSite || null,
       });
       setAdminUsers((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
       setNewUserName("");
@@ -205,6 +259,19 @@ export default function ImpostazioniPage() {
               );
             })}
           </div>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="default-work-site">Sede di lavoro predefinita</label>
+          <select
+            id="default-work-site"
+            className="input"
+            value={defaultWorkSite}
+            onChange={(e) => setDefaultWorkSite(e.target.value)}
+          >
+            {workSites.map((site) => <option key={site.code} value={site.code}>{site.name}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-gray-400">Verrà selezionata automaticamente all&apos;accesso.</p>
         </div>
       </div>
 
@@ -338,6 +405,15 @@ export default function ImpostazioniPage() {
               <option value="">Nessun luogo preferito</option>
               {locations.map((location) => <option key={location.code} value={location.code}>{location.name}</option>)}
             </select>
+            <select
+              className="input"
+              aria-label="Sede predefinita nuovo utente"
+              value={newUserDefaultWorkSite}
+              onChange={(e) => setNewUserDefaultWorkSite(e.target.value)}
+            >
+              <option value="">Nessuna sede predefinita</option>
+              {workSites.map((site) => <option key={site.code} value={site.code}>{site.name}</option>)}
+            </select>
             <button
               onClick={handleAddUser}
               disabled={creatingUser || !newUserName.trim() || !newUserEmail.trim() || !newUserPassword}
@@ -350,14 +426,65 @@ export default function ImpostazioniPage() {
         </div>
       )}
 
-      <div className="card space-y-2">
-        <p className="section-title">Sedi di lavoro</p>
-        <div className="flex gap-3">
-          {["ARC — Arcugnano", "TRI — Trissino"].map((s) => (
-            <span key={s} className="bg-gray-100 text-gray-700 rounded-xl px-4 py-2 text-sm font-medium">{s}</span>
-          ))}
-        </div>
-        <p className="text-xs text-gray-400 mt-1">Per aggiungere nuove sedi contatta l&apos;amministratore</p>
+      <div className="card space-y-4">
+        <p className="section-title">Sedi di lavoro / arrivo</p>
+        {user.is_admin ? (
+          <>
+            <div className="space-y-2">
+              {workSites.map((workSite) => (
+                <div key={workSite.code} className="flex items-center gap-2">
+                  <span className="w-12 shrink-0 text-xs font-semibold text-gray-500">{workSite.code}</span>
+                  <input
+                    className="input min-w-0 flex-1"
+                    aria-label={`Nome sede ${workSite.code}`}
+                    value={workSiteNames[workSite.code] ?? workSite.name}
+                    onChange={(e) => setWorkSiteNames((current) => ({ ...current, [workSite.code]: e.target.value }))}
+                  />
+                  <button
+                    onClick={() => handleRenameWorkSite(workSite)}
+                    disabled={!workSiteNames[workSite.code]?.trim() || workSiteNames[workSite.code] === workSite.name}
+                    className="btn-secondary shrink-0 px-3 py-2 text-xs disabled:opacity-40"
+                  >
+                    Rinomina
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                className="input"
+                placeholder="Codice (es. PD)"
+                aria-label="Codice nuova sede"
+                pattern="[A-Za-z0-9]{2,10}"
+                maxLength={10}
+                value={newWorkSiteCode}
+                onChange={(e) => setNewWorkSiteCode(e.target.value.toUpperCase())}
+              />
+              <input
+                className="input"
+                placeholder="Nome della sede"
+                aria-label="Nome nuova sede"
+                maxLength={80}
+                value={newWorkSiteName}
+                onChange={(e) => setNewWorkSiteName(e.target.value)}
+              />
+            </div>
+            <button
+              onClick={handleAddWorkSite}
+              disabled={!/^[A-Z0-9]{2,10}$/.test(newWorkSiteCode.trim()) || !newWorkSiteName.trim()}
+              className="btn-primary w-full py-2 disabled:opacity-40"
+            >
+              Aggiungi sede
+            </button>
+            <p className="text-xs text-gray-400">Le sedi aggiunte compariranno nel selettore di arrivo. Il codice non può essere modificato.</p>
+          </>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {workSites.map((site) => (
+              <span key={site.code} className="bg-gray-100 text-gray-700 rounded-xl px-4 py-2 text-sm font-medium">{site.name}</span>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && <p className="text-red-500 text-sm">{error}</p>}

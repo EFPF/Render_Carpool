@@ -50,9 +50,16 @@ async def seed_db():
             admin.home_location = None
             await db.commit()
 
+        site_result = await db.execute(select(WorkSite.code))
+        existing_site_codes = set(site_result.scalars().all())
+        for work_site in WORK_SITES:
+            if work_site["code"] not in existing_site_codes:
+                db.add(WorkSite(**work_site))
+
         # Skip if already seeded
         result = await db.execute(select(Location))
         if result.scalars().first():
+            await db.commit()
             return
 
         # Locations
@@ -62,10 +69,6 @@ async def seed_db():
             db.add(loc)
             await db.flush()
             loc_map[l["code"]] = loc
-
-        # Work sites
-        for ws in WORK_SITES:
-            db.add(WorkSite(**ws))
 
         # Users
         user_map = {}

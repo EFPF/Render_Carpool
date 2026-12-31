@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from database import get_db
-from models import DESTINATION_ONLY_LOCATION_CODES, User
+from models import DESTINATION_ONLY_LOCATION_CODES, User, WorkSite
 from schemas import LoginRequest, Token, UserCreate, UserOut
 from auth import verify_password, hash_password, create_access_token, get_current_user
 
@@ -26,6 +26,12 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="ARC è una sede di arrivo e non un luogo di partenza",
         )
+    if data.default_work_site:
+        site_result = await db.execute(
+            select(WorkSite).where(WorkSite.code == data.default_work_site)
+        )
+        if site_result.scalar_one_or_none() is None:
+            raise HTTPException(status_code=400, detail="Sede di lavoro non trovata")
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email già registrata")
@@ -36,6 +42,7 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
         has_car=data.has_car,
         max_passengers=data.max_passengers,
         home_location=data.home_location,
+        default_work_site=data.default_work_site,
     )
     db.add(user)
     await db.commit()

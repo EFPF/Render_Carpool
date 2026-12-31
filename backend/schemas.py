@@ -26,12 +26,14 @@ class UserCreate(BaseModel):
     has_car: bool = True
     max_passengers: int = 5
     home_location: Optional[str] = None
+    default_work_site: Optional[str] = None
 
 class UserUpdate(BaseModel):
     name: Optional[str] = None
     has_car: Optional[bool] = None
     max_passengers: Optional[int] = None
     home_location: Optional[str] = None
+    default_work_site: Optional[str] = None
 
 class UserOut(BaseModel):
     id: int
@@ -40,6 +42,7 @@ class UserOut(BaseModel):
     has_car: bool
     max_passengers: int
     home_location: Optional[str]
+    default_work_site: Optional[str] = None
     is_active: bool
     is_admin: bool = False
 
@@ -72,6 +75,34 @@ class LocationCreate(BaseModel):
         return value.strip()
 
 class LocationUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        return value.strip()
+
+class WorkSiteOut(BaseModel):
+    code: str
+    name: str
+
+    model_config = {"from_attributes": True}
+
+class WorkSiteCreate(BaseModel):
+    code: str = Field(min_length=2, max_length=10, pattern=r"^[A-Z0-9]+$")
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        return value.strip()
+
+class WorkSiteUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
     @field_validator("name", mode="before")

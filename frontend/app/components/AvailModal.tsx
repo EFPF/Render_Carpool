@@ -10,6 +10,7 @@ interface Props {
   onClose: () => void;
   onSaved: () => void;
   workSite: string;
+  workSiteName?: string;
   date: string;           // ISO
   dayIndex: number;       // 0-4
   existing?: Availability | null;
@@ -21,7 +22,7 @@ interface Props {
 }
 
 export default function AvailModal({
-  open, onClose, onSaved, workSite, date, dayIndex, existing, locations, preferredLocation, hasCarUser, targetUserId, targetUserName,
+  open, onClose, onSaved, workSite, workSiteName, date, dayIndex, existing, locations, preferredLocation, hasCarUser, targetUserId, targetUserName,
 }: Props) {
   const [locationCode, setLocationCode] = useState(existing?.location_code ?? preferredLocation ?? locations[0]?.code ?? "VB");
   const [isDriver, setIsDriver] = useState(existing?.is_driver_volunteer ?? false);
@@ -86,7 +87,7 @@ export default function AvailModal({
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Disponibilità</h2>
           {targetUserName && <p className="text-xs text-blue-600">Modifica per {targetUserName}</p>}
-          <p className="text-sm text-gray-500">{DAYS_FULL_IT[dayIndex]} — sede {workSite}</p>
+          <p className="text-sm text-gray-500">{DAYS_FULL_IT[dayIndex]} — sede {workSiteName ?? workSite}</p>
         </div>
 
         {/* Location picker */}
