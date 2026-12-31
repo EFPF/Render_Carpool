@@ -33,7 +33,11 @@ async def save_crew(
     current_user: User = Depends(get_current_user),
 ):
     member_result = await db.execute(
-        select(User).where(User.id.in_(data.member_user_ids), User.is_admin == False)
+        select(User).where(
+            User.id.in_(data.member_user_ids),
+            User.is_active == True,
+            User.is_admin == False,
+        )
     )
     members = member_result.scalars().all()
     if len(members) != len(set(data.member_user_ids)):

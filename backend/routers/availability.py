@@ -51,6 +51,7 @@ async def list_availabilities(
                 Availability.work_site_code == work_site,
                 Availability.date >= start_date,
                 Availability.date <= end_date,
+                User.is_active == True,
                 User.is_admin == False,
             )
         )
@@ -71,7 +72,13 @@ async def set_availability(
     if data.user_id and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Non puoi modificare le disponibilità di altri utenti")
 
-    target_result = await db.execute(select(User).where(User.id == target_user_id, User.is_admin == False))
+    target_result = await db.execute(
+        select(User).where(
+            User.id == target_user_id,
+            User.is_active == True,
+            User.is_admin == False,
+        )
+    )
     target_user = target_result.scalar_one_or_none()
     if not target_user:
         raise HTTPException(status_code=404, detail="Utente partecipante non trovato")

@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from database import get_db
 from models import User
-from schemas import UserOut, UserUpdate
-from auth import get_current_user
+from schemas import UserCreate, UserOut, UserUpdate
+from auth import get_admin_user, get_current_user, hash_password
 
 router = APIRouter()
 
@@ -20,6 +21,67 @@ async def list_users(
         select(User).where(User.is_active == True, User.is_admin == False).order_by(User.name)
     )
     return result.scalars().all()
+
+
+@router.get("/admin", response_model=list[UserOut])
+async def list_users_for_admin(
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    result = await db.execute(
+        select(User).where(User.is_admin == False).order_by(User.name)
+    )
+    return result.scalars().all()
+
+
+@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+async def create_user(
+    data: UserCreate,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    user = User(
+        email=data.email,
+        name=data.name,
+        hashed_password=hash_password(data.password),
+        has_car=data.has_car,
+        max_passengers=data.max_passengers,
+        home_location=data.home_location,
+    )
+    db.add(user)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esiste già un utente con questa email",
+        ) from exc
+    await db.refresh(user)
+    return user
+
+
+@router.patch("/admin/{user_id}/deactivate", response_model=UserOut)
+async def deactivate_user(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(get_admin_user),
+):
+    if user_id == current_admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Non puoi disattivare il tuo account amministratore",
+        )
+    result = await db.execute(
+        select(User).where(User.id == user_id, User.is_admin == False)
+    )
+    user = result.scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utente non trovato")
+    user.is_active = False
+    await db.commit()
+    await db.refresh(user)
+    return user
 
 
 @router.get("/{user_id}", response_model=UserOut)

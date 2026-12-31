@@ -140,6 +140,13 @@ export const api = {
 
   // users
   listUsers: () => apiFetch<User[]>("/users"),
+  adminUsers: () => apiFetch<User[]>("/users/admin"),
+  createUser: (data: {
+    email: string; name: string; password: string; has_car: boolean;
+    max_passengers: number; home_location: string | null;
+  }) => apiFetch<User>("/users", { method: "POST", body: JSON.stringify(data) }),
+  deactivateUser: (userId: number) =>
+    apiFetch<User>(`/users/admin/${userId}/deactivate`, { method: "PATCH" }),
 
   updateMe: (data: Partial<User>) =>
     apiFetch<User>("/users/me", { method: "PATCH", body: JSON.stringify(data) }),
