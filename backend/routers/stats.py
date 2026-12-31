@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from database import get_db
-from models import User
-from schemas import UserStats
-from auth import get_current_user
+from models import Location, User
+from schemas import LocationCreate, LocationOut, LocationUpdate, UserStats
+from auth import get_admin_user, get_current_user
 from carpool_logic import get_g_factor
 
 router = APIRouter()
@@ -42,7 +43,48 @@ async def get_locations(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    from models import Location
     result = await db.execute(select(Location).order_by(Location.name))
     locs = result.scalars().all()
     return [{"code": l.code, "name": l.name, "color_class": l.color_class, "hex_color": l.hex_color} for l in locs]
+
+
+@router.post("/locations", response_model=LocationOut, status_code=status.HTTP_201_CREATED)
+async def create_location(
+    data: LocationCreate,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    location = Location(
+        code=data.code,
+        name=data.name,
+        color_class="luogo-custom",
+        hex_color="#e5e7eb",
+    )
+    db.add(location)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Esiste già un luogo con il codice {data.code}",
+        ) from exc
+    await db.refresh(location)
+    return location
+
+
+@router.patch("/locations/{code}", response_model=LocationOut)
+async def rename_location(
+    code: str,
+    data: LocationUpdate,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_admin_user),
+):
+    result = await db.execute(select(Location).where(Location.code == code.upper()))
+    location = result.scalar_one_or_none()
+    if location is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Luogo non trovato")
+    location.name = data.name
+    await db.commit()
+    await db.refresh(location)
+    return location

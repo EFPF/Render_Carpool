@@ -183,4 +183,10 @@ export const api = {
   // stats
   gFactors: () => apiFetch<UserStats[]>("/stats/g-factor"),
   locations: () => apiFetch<LocationInfo[]>("/stats/locations"),
+  createLocation: (data: { code: string; name: string }) =>
+    apiFetch<LocationInfo>("/stats/locations", { method: "POST", body: JSON.stringify(data) }),
+  renameLocation: (code: string, name: string) =>
+    apiFetch<LocationInfo>(`/stats/locations/${encodeURIComponent(code)}`, {
+      method: "PATCH", body: JSON.stringify({ name }),
+    }),
 };

@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, LOCATION_COLORS } from "@/app/lib/api";
+import { api, LocationInfo, LOCATION_COLORS } from "@/app/lib/api";
 import { formatDate } from "@/app/lib/dates";
 
 interface HistoryEntry {
@@ -18,6 +18,7 @@ export default function StoricoPage() {
   const { user, loadMe } = useAuthStore();
   const router = useRouter();
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [locations, setLocations] = useState<LocationInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterSede, setFilterSede] = useState("");
 
@@ -29,8 +30,9 @@ export default function StoricoPage() {
 
   useEffect(() => {
     if (user) {
-      api.crewHistory(filterSede || undefined).then((data) => {
+      Promise.all([api.crewHistory(filterSede || undefined), api.locations()]).then(([data, locationList]) => {
         setHistory(data as HistoryEntry[]);
+        setLocations(locationList);
         setLoading(false);
       });
     }
@@ -60,7 +62,11 @@ export default function StoricoPage() {
 
       <div className="space-y-3">
         {history.map((entry) => {
-          const c = LOCATION_COLORS[entry.location_code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: entry.location_code };
+          const location = locations.find((item) => item.code === entry.location_code);
+          const c = {
+            ...(LOCATION_COLORS[entry.location_code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: entry.location_code }),
+            label: location?.name ?? LOCATION_COLORS[entry.location_code]?.label ?? entry.location_code,
+          };
           const driver = entry.members.find((m) => m.is_driver);
           return (
             <div key={entry.id} className="card">

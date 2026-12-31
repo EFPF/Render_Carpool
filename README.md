@@ -99,6 +99,7 @@ npm run dev
 
 ### ⚙️ Profilo
 - Nome, auto sì/no, capienza max (4 o 5), luogo abituale
+- Gli amministratori possono aggiungere luoghi di partenza e modificarne i nomi nelle impostazioni
 
 ---
 

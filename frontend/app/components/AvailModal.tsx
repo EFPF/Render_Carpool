@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { api, Availability, LOCATION_COLORS } from "@/app/lib/api";
+import { api, Availability, LOCATION_COLORS, LocationInfo } from "@/app/lib/api";
 import { DAYS_FULL_IT } from "@/app/lib/dates";
 
 const LOCATIONS = Object.entries(LOCATION_COLORS).map(([code, v]) => ({ code, label: v.label }));
@@ -13,15 +13,17 @@ interface Props {
   date: string;           // ISO
   dayIndex: number;       // 0-4
   existing?: Availability | null;
+  locations: LocationInfo[];
+  preferredLocation?: string | null;
   hasCarUser: boolean;
   targetUserId?: number;
   targetUserName?: string;
 }
 
 export default function AvailModal({
-  open, onClose, onSaved, workSite, date, dayIndex, existing, hasCarUser, targetUserId, targetUserName,
+  open, onClose, onSaved, workSite, date, dayIndex, existing, locations, preferredLocation, hasCarUser, targetUserId, targetUserName,
 }: Props) {
-  const [locationCode, setLocationCode] = useState(existing?.location_code ?? "VB");
+  const [locationCode, setLocationCode] = useState(existing?.location_code ?? preferredLocation ?? locations[0]?.code ?? "VB");
   const [isDriver, setIsDriver] = useState(existing?.is_driver_volunteer ?? false);
   const [late, setLate] = useState(existing?.late_departure ?? "");
   const [removing, setRemoving] = useState(false);
@@ -30,13 +32,13 @@ export default function AvailModal({
 
   useEffect(() => {
     if (open) {
-      setLocationCode(existing?.location_code ?? "VB");
+      setLocationCode(existing?.location_code ?? preferredLocation ?? locations[0]?.code ?? "VB");
       setIsDriver(existing?.is_driver_volunteer ?? false);
       setLate(existing?.late_departure ?? "");
       setRemoving(false);
       setError("");
     }
-  }, [open, existing]);
+  }, [open, existing, preferredLocation, locations]);
 
   if (!open) return null;
 
@@ -91,20 +93,22 @@ export default function AvailModal({
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-gray-700">Luogo di partenza</label>
           <div className="grid grid-cols-3 gap-2">
-            {LOCATIONS.map((l) => {
-              const colors = LOCATION_COLORS[l.code];
-              const sel = locationCode === l.code;
+            {locations.map((location) => {
+              const colors = LOCATION_COLORS[location.code] ?? {
+                bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300",
+              };
+              const sel = locationCode === location.code;
               return (
                 <button
-                  key={l.code}
-                  onClick={() => setLocationCode(l.code)}
+                  key={location.code}
+                  onClick={() => setLocationCode(location.code)}
                   className={`py-1.5 rounded-lg border text-xs font-medium transition-all
                     ${sel
                       ? `${colors.bg} ${colors.text} ${colors.border} ring-2 ring-offset-1 ring-current`
                       : "bg-gray-50 text-gray-500 border-gray-200 hover:border-gray-300"
                     }`}
                 >
-                  {l.label}
+                  {location.name}
                 </button>
               );
             })}

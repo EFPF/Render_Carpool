@@ -3,6 +3,7 @@ import { LOCATION_COLORS } from "@/app/lib/api";
 
 interface Props {
   locationCode?: string;
+  locationName?: string;
   isDriver?: boolean;
   lateDeparture?: string | null;
   onClick?: () => void;
@@ -10,7 +11,7 @@ interface Props {
 }
 
 export default function AvailCell({
-  locationCode, isDriver, lateDeparture, onClick, isCurrentUser,
+  locationCode, locationName, isDriver, lateDeparture, onClick, isCurrentUser,
 }: Props) {
   if (!locationCode) {
     return (
@@ -29,11 +30,12 @@ export default function AvailCell({
   const colors = LOCATION_COLORS[locationCode] ?? {
     bg: "bg-gray-100", text: "text-gray-600", border: "border-gray-200", label: locationCode,
   };
+  const label = locationName ?? colors.label;
 
   return (
     <button
       onClick={onClick}
-      title={`${colors.label}${isDriver ? " – Guidatore" : ""}${lateDeparture ? ` – Uscita: ${lateDeparture}` : ""}`}
+      title={`${label}${isDriver ? " – Guidatore" : ""}${lateDeparture ? ` – Uscita: ${lateDeparture}` : ""}`}
       className={`relative w-10 h-9 rounded-lg border font-medium text-sm
         ${colors.bg} ${colors.text} ${colors.border}
         hover:scale-110 transition-transform shadow-sm

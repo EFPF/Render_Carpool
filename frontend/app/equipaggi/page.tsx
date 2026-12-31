@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, CrewGroup, LOCATION_COLORS } from "@/app/lib/api";
+import { api, CrewGroup, LocationInfo, LOCATION_COLORS } from "@/app/lib/api";
 import { getWeekDates, DAYS_FULL_IT, weekLabel } from "@/app/lib/dates";
 
 export default function EquipaggiPage() {
@@ -12,6 +12,7 @@ export default function EquipaggiPage() {
   const [sede, setSede] = useState("ARC");
   const [maxPax, setMaxPax] = useState(5);
   const [crews, setCrews] = useState<CrewGroup[]>([]);
+  const [locations, setLocations] = useState<LocationInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
@@ -34,8 +35,12 @@ export default function EquipaggiPage() {
   const loadCrews = useCallback(async (date: string) => {
     setLoading(true);
     try {
-      const result = await api.suggestCrews(date, sede, maxPax);
+      const [result, locationList] = await Promise.all([
+        api.suggestCrews(date, sede, maxPax),
+        api.locations(),
+      ]);
       setCrews(result);
+      setLocations(locationList);
     } finally {
       setLoading(false);
     }
@@ -76,7 +81,13 @@ export default function EquipaggiPage() {
     }
   };
 
-  const colors = (code: string) => LOCATION_COLORS[code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: code };
+  const colors = (code: string) => {
+    const location = locations.find((item) => item.code === code);
+    return {
+      ...(LOCATION_COLORS[code] ?? { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200", label: code }),
+      label: location?.name ?? LOCATION_COLORS[code]?.label ?? code,
+    };
+  };
 
   return (
     <div className="space-y-4">

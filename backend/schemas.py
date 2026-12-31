@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional, List
 from datetime import date, datetime
 
@@ -56,6 +56,28 @@ class LocationOut(BaseModel):
     hex_color: str
 
     model_config = {"from_attributes": True}
+
+class LocationCreate(BaseModel):
+    code: str = Field(min_length=2, max_length=10, pattern=r"^[A-Z0-9]+$")
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        return value.strip().upper()
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        return value.strip()
+
+class LocationUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        return value.strip()
 
 
 # ── Availability ──────────────────────────────────────────────────────────────

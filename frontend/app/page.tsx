@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, Availability, LOCATION_COLORS, getToken } from "@/app/lib/api";
+import { api, Availability, LocationInfo, LOCATION_COLORS, getToken } from "@/app/lib/api";
 import { getWeekDates, weekLabel, DAYS_IT, DAYS_FULL_IT } from "@/app/lib/dates";
 import AvailCell from "@/app/components/AvailCell";
 import AvailModal from "@/app/components/AvailModal";
@@ -13,7 +13,8 @@ export default function Home() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [sede, setSede] = useState("ARC");
   const [availabilities, setAvailabilities] = useState<Availability[]>([]);
-  const [users, setUsers] = useState<{ id: number; name: string; has_car: boolean }[]>([]);
+  const [locations, setLocations] = useState<LocationInfo[]>([]);
+  const [users, setUsers] = useState<{ id: number; name: string; has_car: boolean; home_location: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{ open: boolean; date: string; dayIndex: number; userId?: number; userName?: string } | null>(null);
 
@@ -39,12 +40,14 @@ export default function Home() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [avails, userList] = await Promise.all([
+      const [avails, userList, locationList] = await Promise.all([
         api.getAvailabilities(sede, dates[0], dates[4]),
         api.listUsers(),
+        api.locations(),
       ]);
       setAvailabilities(avails);
       setUsers(userList);
+      setLocations(locationList);
     } finally {
       setLoading(false);
     }
@@ -110,12 +113,17 @@ export default function Home() {
 
       {/* Legend */}
       <div className="flex flex-wrap gap-2">
-        {Object.entries(LOCATION_COLORS).map(([code, c]) => (
-          <span key={code} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs ${c.bg} ${c.text} ${c.border}`}>
+        {locations.map((location) => {
+          const c = LOCATION_COLORS[location.code] ?? {
+            bg: "bg-gray-50", text: "text-gray-600", border: "border-gray-200",
+          };
+          return (
+          <span key={location.code} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs ${c.bg} ${c.text} ${c.border}`}>
             <span className="w-2 h-2 rounded-full bg-current opacity-60" />
-            {c.label}
+            {location.name}
           </span>
-        ))}
+          );
+        })}
         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs bg-gray-50 text-gray-600 border-gray-200">
           <strong>G</strong> = guidatore volontario
         </span>
@@ -158,6 +166,7 @@ export default function Home() {
                       <td key={d} className="py-2 px-1 text-center">
                         <AvailCell
                           locationCode={avail?.location_code}
+                          locationName={locations.find((location) => location.code === avail?.location_code)?.name}
                           isDriver={avail?.is_driver_volunteer}
                           lateDeparture={avail?.late_departure}
                           isCurrentUser={canEdit}
@@ -189,6 +198,8 @@ export default function Home() {
           date={modal.date}
           dayIndex={modal.dayIndex}
           existing={existingForModal}
+          locations={locations}
+          preferredLocation={modalUserId === user.id ? user.home_location : modalUser?.home_location}
           hasCarUser={user.is_admin ? Boolean(modalUser?.has_car) : user.has_car}
           targetUserId={user.is_admin ? modal.userId : undefined}
           targetUserName={user.is_admin ? modal.userName : undefined}
