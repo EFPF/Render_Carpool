@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from typing import Optional
 
 from database import get_db
-from models import User, Availability, Location
+from models import DESTINATION_ONLY_LOCATION_CODES, User, Availability, Location
 from schemas import AvailabilityCreate, AvailabilityOut, AvailabilityUpdate
 from auth import get_current_user
 
@@ -71,6 +71,11 @@ async def set_availability(
     target_user_id = data.user_id or current_user.id
     if data.user_id and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Non puoi modificare le disponibilità di altri utenti")
+    if data.location_code.upper() in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{data.location_code.upper()} è una sede di arrivo e non un luogo di partenza",
+        )
 
     target_result = await db.execute(
         select(User).where(

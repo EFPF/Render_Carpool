@@ -13,7 +13,6 @@ LOCATIONS = [
     {"code": "VB", "name": "Voltabarozzo", "color_class": "luogo-VB", "hex_color": "#ede9fe"},
     {"code": "TR", "name": "Trambacche",   "color_class": "luogo-TR", "hex_color": "#fff7ed"},
     {"code": "IS", "name": "Iperscuola",   "color_class": "luogo-IS", "hex_color": "#eff6ff"},
-    {"code": "ARC","name": "Arcugnano",    "color_class": "luogo-ARC","hex_color": "#f0fdf4"},
     {"code": "TRI","name": "Trissino",     "color_class": "luogo-TRI","hex_color": "#fdf4ff"},
 ]
 

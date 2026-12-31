@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from database import get_db
-from models import User
+from models import DESTINATION_ONLY_LOCATION_CODES, User
 from schemas import LoginRequest, Token, UserCreate, UserOut
 from auth import verify_password, hash_password, create_access_token, get_current_user
 
@@ -21,6 +21,11 @@ async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 @router.post("/register", response_model=UserOut)
 async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
+    if data.home_location and data.home_location.strip().upper() in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ARC è una sede di arrivo e non un luogo di partenza",
+        )
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email già registrata")

@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from database import get_db
-from models import User
+from models import DESTINATION_ONLY_LOCATION_CODES, User
 from schemas import UserCreate, UserOut, UserUpdate
 from auth import get_admin_user, get_current_user, hash_password
 
@@ -40,6 +40,11 @@ async def create_user(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_admin_user),
 ):
+    if data.home_location and data.home_location.strip().upper() in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ARC è una sede di arrivo e non un luogo di partenza",
+        )
     user = User(
         email=data.email,
         name=data.name,
@@ -103,6 +108,11 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if data.home_location and data.home_location.strip().upper() in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ARC è una sede di arrivo e non un luogo di partenza",
+        )
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(current_user, field, value)
     await db.commit()

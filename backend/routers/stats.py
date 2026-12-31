@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from database import get_db
-from models import Location, User
+from models import DESTINATION_ONLY_LOCATION_CODES, Location, User
 from schemas import LocationCreate, LocationOut, LocationUpdate, UserStats
 from auth import get_admin_user, get_current_user
 from carpool_logic import get_g_factor
@@ -45,7 +45,11 @@ async def get_locations(
 ):
     result = await db.execute(select(Location).order_by(Location.name))
     locs = result.scalars().all()
-    return [{"code": l.code, "name": l.name, "color_class": l.color_class, "hex_color": l.hex_color} for l in locs]
+    return [
+        {"code": location.code, "name": location.name, "color_class": location.color_class, "hex_color": location.hex_color}
+        for location in locs
+        if location.code not in DESTINATION_ONLY_LOCATION_CODES
+    ]
 
 
 @router.post("/locations", response_model=LocationOut, status_code=status.HTTP_201_CREATED)
@@ -54,6 +58,11 @@ async def create_location(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_admin_user),
 ):
+    if data.code in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{data.code} è una sede di arrivo e non un luogo di partenza",
+        )
     location = Location(
         code=data.code,
         name=data.name,
@@ -80,6 +89,11 @@ async def rename_location(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_admin_user),
 ):
+    if code.upper() in DESTINATION_ONLY_LOCATION_CODES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{code.upper()} è una sede di arrivo e non un luogo di partenza",
+        )
     result = await db.execute(select(Location).where(Location.code == code.upper()))
     location = result.scalar_one_or_none()
     if location is None:

@@ -4,6 +4,9 @@ from sqlalchemy.sql import func
 from database import Base
 
 
+DESTINATION_ONLY_LOCATION_CODES = frozenset({"ARC"})
+
+
 class User(Base):
     __tablename__ = "users"
 
