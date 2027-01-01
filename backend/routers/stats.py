@@ -14,15 +14,28 @@ router = APIRouter()
 
 @router.get("/g-factor", response_model=list[UserStats])
 async def all_g_factors(
+    work_site: str = "ARC",
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(User).where(User.is_active == True, User.is_admin == False).order_by(User.name))
+    effective_work_site = (
+        current_user.default_work_site
+        if not current_user.is_admin and current_user.default_work_site
+        else work_site
+    )
+    query = select(User).where(User.is_active == True, User.is_admin == False)
+    if not current_user.is_admin:
+        query = query.where(User.default_work_site == effective_work_site)
+    result = await db.execute(query.order_by(User.name))
     users = result.scalars().all()
 
     stats = []
     for user in users:
-        g, driven, available, weighted = await get_g_factor(user.id, db)
+        g, driven, available, weighted = await get_g_factor(
+            user.id,
+            db,
+            effective_work_site,
+        )
         stats.append(UserStats(
             user_id=user.id,
             name=user.name,

@@ -9,6 +9,7 @@ export default function FattoreGPage() {
   const router = useRouter();
   const [stats, setStats] = useState<UserStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [workSite, setWorkSite] = useState("ARC");
 
   useEffect(() => {
     loadMe().then(() => {
@@ -17,10 +18,17 @@ export default function FattoreGPage() {
   }, [loadMe, router]);
 
   useEffect(() => {
+    const handler = (e: Event) => setWorkSite((e as CustomEvent).detail);
+    window.addEventListener("sedeChange", handler);
+    return () => window.removeEventListener("sedeChange", handler);
+  }, []);
+
+  useEffect(() => {
     if (user) {
-      api.gFactors().then((s) => { setStats(s); setLoading(false); });
+      setLoading(true);
+      api.gFactors(workSite).then((s) => { setStats(s); setLoading(false); });
     }
-  }, [user]);
+  }, [user, workSite]);
 
   if (!user) return null;
 

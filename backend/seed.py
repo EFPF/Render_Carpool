@@ -22,13 +22,13 @@ WORK_SITES = [
 ]
 
 DEMO_USERS = [
-    {"email": "anna@example.com",   "name": "Anna B.",    "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "VB"},
-    {"email": "marco@example.com",  "name": "Marco R.",   "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "VB"},
-    {"email": "elena@example.com",  "name": "Elena F.",   "password": "demo1234", "has_car": False, "max_passengers": 5, "home_location": "TR"},
-    {"email": "luca@example.com",   "name": "Luca M.",    "password": "demo1234", "has_car": True,  "max_passengers": 4, "home_location": "TR"},
-    {"email": "sara@example.com",   "name": "Sara G.",    "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "IS"},
-    {"email": "paolo@example.com",  "name": "Paolo C.",   "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "IS"},
-    {"email": "giulia@example.com", "name": "Giulia T.",  "password": "demo1234", "has_car": False, "max_passengers": 5, "home_location": "VB"},
+    {"email": "anna@example.com",   "name": "Anna B.",    "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "VB", "default_work_site": "ARC"},
+    {"email": "marco@example.com",  "name": "Marco R.",   "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "VB", "default_work_site": "ARC"},
+    {"email": "elena@example.com",  "name": "Elena F.",   "password": "demo1234", "has_car": False, "max_passengers": 5, "home_location": "TR", "default_work_site": "TRI"},
+    {"email": "luca@example.com",   "name": "Luca M.",    "password": "demo1234", "has_car": True,  "max_passengers": 4, "home_location": "TR", "default_work_site": "TRI"},
+    {"email": "sara@example.com",   "name": "Sara G.",    "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "IS", "default_work_site": "ARC"},
+    {"email": "paolo@example.com",  "name": "Paolo C.",   "password": "demo1234", "has_car": True,  "max_passengers": 5, "home_location": "IS", "default_work_site": "ARC"},
+    {"email": "giulia@example.com", "name": "Giulia T.",  "password": "demo1234", "has_car": False, "max_passengers": 5, "home_location": "VB", "default_work_site": "ARC"},
     # admin / test account: supervises the system but never participates
     {"email": "admin@carpool.it",   "name": "Admin",      "password": "admin1234","has_car": False, "max_passengers": 5, "home_location": None, "is_admin": True},
 ]
@@ -49,6 +49,15 @@ async def seed_db():
             admin.has_car = False
             admin.home_location = None
             await db.commit()
+
+        for u in DEMO_USERS:
+            if u.get("is_admin"):
+                continue
+            demo_user_result = await db.execute(select(User).where(User.email == u["email"]))
+            demo_user = demo_user_result.scalar_one_or_none()
+            if demo_user and not demo_user.default_work_site:
+                demo_user.default_work_site = u.get("default_work_site")
+        await db.commit()
 
         site_result = await db.execute(select(WorkSite.code))
         existing_site_codes = set(site_result.scalars().all())
@@ -81,6 +90,7 @@ async def seed_db():
                 max_passengers=u["max_passengers"],
                 home_location=u["home_location"],
                 is_admin=u.get("is_admin", False),
+                default_work_site=u.get("default_work_site"),
             )
             db.add(user)
             await db.flush()

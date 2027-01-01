@@ -43,7 +43,7 @@ export default function Home() {
     try {
       const [avails, userList, locationList, workSiteList] = await Promise.all([
         api.getAvailabilities(sede, dates[0], dates[4]),
-        api.listUsers(),
+        api.listUsers(sede),
         api.locations(),
         api.workSites(),
       ]);

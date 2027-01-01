@@ -17,7 +17,11 @@ from schemas import CrewGroupOut, CrewMemberOut
 CREW_SIZE_WEIGHTS = {1: 0.2, 2: 0.4, 3: 0.6, 4: 0.8, 5: 1.0}
 
 
-async def get_g_factor(user_id: int, db: AsyncSession) -> tuple[float, int, int, float]:
+async def get_g_factor(
+    user_id: int,
+    db: AsyncSession,
+    work_site_code: Optional[str] = None,
+) -> tuple[float, int, int, float]:
     """
     Returns (g_factor_pct, times_driven, times_available, weighted_drives).
 
@@ -33,15 +37,17 @@ async def get_g_factor(user_id: int, db: AsyncSession) -> tuple[float, int, int,
     This makes the score fair: driving a full car counts more.
     """
     # Count availabilities
-    avail_result = await db.execute(
-        select(func.count()).where(Availability.user_id == user_id)
-    )
+    avail_query = select(func.count()).where(Availability.user_id == user_id)
+    if work_site_code:
+        avail_query = avail_query.where(Availability.work_site_code == work_site_code)
+    avail_result = await db.execute(avail_query)
     times_available = avail_result.scalar() or 0
 
     # Sum weighted drives
-    drive_result = await db.execute(
-        select(DrivingRecord).where(DrivingRecord.user_id == user_id)
-    )
+    drive_query = select(DrivingRecord).where(DrivingRecord.user_id == user_id)
+    if work_site_code:
+        drive_query = drive_query.where(DrivingRecord.work_site_code == work_site_code)
+    drive_result = await db.execute(drive_query)
     records = drive_result.scalars().all()
     times_driven = len(records)
     weighted_drives = sum(r.weight for r in records)
@@ -59,6 +65,7 @@ async def compute_crews(
     work_site_code: str,
     db: AsyncSession,
     max_passengers: int = 5,
+    preferred_work_site: Optional[str] = None,
 ) -> List[CrewGroupOut]:
     """
     Groups users by pickup location for the given date and work site.
@@ -66,16 +73,20 @@ async def compute_crews(
     Suggests the driver with lowest G-factor who has a car.
     """
     # Load availabilities for this date + site, joining user and location
+    conditions = [
+        Availability.date == target_date,
+        Availability.work_site_code == work_site_code,
+        User.is_active == True,
+        User.is_admin == False,
+    ]
+    if preferred_work_site:
+        conditions.append(User.default_work_site == preferred_work_site)
+
     result = await db.execute(
         select(Availability, User, Location)
         .join(User, Availability.user_id == User.id)
         .join(Location, Availability.location_id == Location.id)
-        .where(
-            Availability.date == target_date,
-            Availability.work_site_code == work_site_code,
-            User.is_active == True,
-            User.is_admin == False,
-        )
+        .where(*conditions)
         .order_by(Location.code, User.name)
     )
     rows = result.all()
@@ -101,7 +112,11 @@ async def compute_crews(
             eligible_drivers: List[tuple] = []  # (g_factor, user_id)
 
             for avail, user in chunk:
-                g, driven, available, weighted = await get_g_factor(user.id, db)
+                g, driven, available, weighted = await get_g_factor(
+                    user.id,
+                    db,
+                    work_site_code,
+                )
                 member_outs.append(CrewMemberOut(
                     user_id=user.id,
                     name=user.name,

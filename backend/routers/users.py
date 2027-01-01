@@ -14,11 +14,20 @@ router = APIRouter()
 @router.get("", response_model=list[UserOut])
 @router.get("/", response_model=list[UserOut], include_in_schema=False)
 async def list_users(
+    work_site: str = None,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
+    effective_work_site = (
+        current_user.default_work_site
+        if not current_user.is_admin and current_user.default_work_site
+        else work_site
+    )
+    query = select(User).where(User.is_active == True, User.is_admin == False)
+    if not current_user.is_admin and effective_work_site:
+        query = query.where(User.default_work_site == effective_work_site)
     result = await db.execute(
-        select(User).where(User.is_active == True, User.is_admin == False).order_by(User.name)
+        query.order_by(User.name)
     )
     return result.scalars().all()
 

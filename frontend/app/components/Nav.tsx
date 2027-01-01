@@ -32,7 +32,10 @@ export default function Nav() {
     const loadWorkSites = () => {
       api.workSites().then((items) => {
         setWorkSites(items);
-        setSede((current) => items.some((site) => site.code === current) ? current : (items[0]?.code ?? ""));
+        setSede((current) => {
+          if (!user?.is_admin && user?.default_work_site) return user.default_work_site;
+          return items.some((site) => site.code === current) ? current : (items[0]?.code ?? "");
+        });
         setWorkSiteError("");
       }).catch((e: unknown) => setWorkSiteError((e as Error).message));
     };
@@ -65,18 +68,34 @@ export default function Nav() {
 
           <div className="flex items-center gap-2">
             {/* Sede selector */}
-            <div className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium">
-              {workSites.map((site) => (
-                <button
-                  key={site.code}
-                  title={site.code}
-                  onClick={() => setSede(site.code)}
-                  className={`px-3 py-1.5 transition-colors ${sede === site.code ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
+            {user.is_admin ? (
+              <div className="flex items-center gap-1.5">
+                <span className="hidden text-xs text-gray-500 md:inline">Luogo di arrivo</span>
+                <div
+                  aria-label="Seleziona luogo di arrivo"
+                  className="flex rounded-lg border border-gray-200 overflow-hidden text-xs font-medium"
                 >
-                  {site.name}
-                </button>
-              ))}
-            </div>
+                  {workSites.map((site) => (
+                    <button
+                      key={site.code}
+                      title={`Luogo di arrivo: ${site.name} (${site.code})`}
+                      aria-label={`Luogo di arrivo ${site.name}`}
+                      onClick={() => setSede(site.code)}
+                      className={`px-3 py-1.5 transition-colors ${sede === site.code ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
+                    >
+                      {site.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <span
+                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700"
+                title="Destinazione assegnata al tuo profilo"
+              >
+                Luogo di arrivo: {workSites.find((site) => site.code === sede)?.name ?? sede}
+              </span>
+            )}
             {workSiteError && <span role="alert" className="text-xs text-red-600">{workSiteError}</span>}
 
             <span className="hidden sm:block text-sm text-gray-600">{user.name}</span>

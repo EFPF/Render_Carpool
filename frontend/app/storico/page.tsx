@@ -30,6 +30,12 @@ export default function StoricoPage() {
   }, [loadMe, router]);
 
   useEffect(() => {
+    const handler = (e: Event) => setFilterSede((e as CustomEvent).detail);
+    window.addEventListener("sedeChange", handler);
+    return () => window.removeEventListener("sedeChange", handler);
+  }, []);
+
+  useEffect(() => {
     if (user) {
       Promise.all([api.crewHistory(filterSede || undefined), api.locations(), api.workSites()]).then(([data, locationList, workSiteList]) => {
         setHistory(data as HistoryEntry[]);

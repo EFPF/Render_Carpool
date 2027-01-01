@@ -262,7 +262,7 @@ export default function ImpostazioniPage() {
         </div>
 
         <div>
-          <label className="label" htmlFor="default-work-site">Sede di lavoro predefinita</label>
+          <label className="label" htmlFor="default-work-site">Luogo di arrivo predefinito</label>
           <select
             id="default-work-site"
             className="input"
@@ -271,7 +271,7 @@ export default function ImpostazioniPage() {
           >
             {workSites.map((site) => <option key={site.code} value={site.code}>{site.name}</option>)}
           </select>
-          <p className="mt-1 text-xs text-gray-400">Verrà selezionata automaticamente all&apos;accesso.</p>
+          <p className="mt-1 text-xs text-gray-400">Destinazione predefinita selezionata automaticamente all&apos;accesso.</p>
         </div>
       </div>
 

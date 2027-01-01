@@ -145,7 +145,8 @@ export const api = {
   }) => apiFetch<User>("/auth/register", { method: "POST", body: JSON.stringify(data) }),
 
   // users
-  listUsers: () => apiFetch<User[]>("/users"),
+  listUsers: (workSite?: string) =>
+    apiFetch<User[]>(`/users${workSite ? `?work_site=${encodeURIComponent(workSite)}` : ""}`),
   adminUsers: () => apiFetch<User[]>("/users/admin"),
   createUser: (data: {
     email: string; name: string; password: string; has_car: boolean;
@@ -194,7 +195,8 @@ export const api = {
   },
 
   // stats
-  gFactors: () => apiFetch<UserStats[]>("/stats/g-factor"),
+  gFactors: (workSite?: string) =>
+    apiFetch<UserStats[]>(`/stats/g-factor${workSite ? `?work_site=${encodeURIComponent(workSite)}` : ""}`),
   locations: () => apiFetch<LocationInfo[]>("/stats/locations"),
   createLocation: (data: { code: string; name: string }) =>
     apiFetch<LocationInfo>("/stats/locations", { method: "POST", body: JSON.stringify(data) }),

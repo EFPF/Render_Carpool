@@ -34,7 +34,7 @@ async def list_availabilities(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     if start_date is None:
         today = date.today()
@@ -42,19 +42,22 @@ async def list_availabilities(
     if end_date is None:
         end_date = start_date + timedelta(days=14)  # 3 weeks
 
+    conditions = [
+        Availability.work_site_code == work_site,
+        Availability.date >= start_date,
+        Availability.date <= end_date,
+        User.is_active == True,
+        User.is_admin == False,
+    ]
+    if not current_user.is_admin:
+        preferred_work_site = current_user.default_work_site or work_site
+        conditions.append(User.default_work_site == preferred_work_site)
+
     result = await db.execute(
         select(Availability, User, Location)
         .join(User, Availability.user_id == User.id)
         .join(Location, Availability.location_id == Location.id)
-        .where(
-            and_(
-                Availability.work_site_code == work_site,
-                Availability.date >= start_date,
-                Availability.date <= end_date,
-                User.is_active == True,
-                User.is_admin == False,
-            )
-        )
+        .where(and_(*conditions))
         .order_by(Availability.date, User.name)
     )
     rows = result.all()
