@@ -5,6 +5,18 @@ import { useAuthStore } from "@/app/lib/store";
 import { api, CrewGroup, LocationInfo, LOCATION_COLORS } from "@/app/lib/api";
 import { getWeekDates, DAYS_IT, DAYS_FULL_IT, weekLabel } from "@/app/lib/dates";
 
+function suggestedDriverId(members: CrewGroup["members"]): number | null {
+  const candidates = members.filter(
+    (member) => member.has_car && member.max_passengers >= members.length,
+  );
+  candidates.sort((a, b) =>
+    Number(b.is_driver_volunteer) - Number(a.is_driver_volunteer)
+    || a.g_factor - b.g_factor
+    || a.user_id - b.user_id
+  );
+  return candidates[0]?.user_id ?? null;
+}
+
 export default function EquipaggiPage() {
   const { user, loadMe } = useAuthStore();
   const router = useRouter();
@@ -41,6 +53,7 @@ export default function EquipaggiPage() {
       ]);
       setCrews(result);
       setLocations(locationList);
+      setOverrideDriver({});
     } finally {
       setLoading(false);
     }
@@ -58,12 +71,70 @@ export default function EquipaggiPage() {
 
   if (!user) return null;
 
-  const crewKey = (c: CrewGroup) => `${c.date}-${c.location_code}-${c.crew_index}`;
+  const crewKey = (c: CrewGroup) => `${c.date}-${c.work_site_code}-${c.location_code}-${c.crew_index}`;
+
+  const movePassenger = (userId: number, sourceKey: string, targetKey: string) => {
+    setCrews((current) => {
+      const source = current.find((crew) => crewKey(crew) === sourceKey);
+      const target = current.find((crew) => crewKey(crew) === targetKey);
+      if (
+        !source
+        || !target
+        || source.date !== target.date
+        || source.work_site_code !== target.work_site_code
+        || source.location_code !== target.location_code
+        || (overrideDriver[sourceKey] ?? source.suggested_driver_id) === userId
+      ) {
+        return current;
+      }
+
+      const passenger = source.members.find((member) => member.user_id === userId);
+      if (!passenger) return current;
+
+      const sourceMembers = source.members.filter((member) => member.user_id !== userId);
+      const targetMembers = [...target.members, passenger];
+      const sourceSuggested = source.suggested_driver_id != null
+        && sourceMembers.some((member) => member.user_id === source.suggested_driver_id)
+        ? source.suggested_driver_id
+        : suggestedDriverId(sourceMembers);
+      const targetSuggested = target.suggested_driver_id != null
+        && targetMembers.some((member) => member.user_id === target.suggested_driver_id)
+        ? target.suggested_driver_id
+        : suggestedDriverId(targetMembers);
+
+      return current.map((crew) => {
+        const key = crewKey(crew);
+        if (key === sourceKey) {
+          return {
+            ...crew,
+            suggested_driver_id: sourceSuggested,
+            members: sourceMembers.map((member) => ({
+              ...member,
+              is_suggested_driver: member.user_id === sourceSuggested,
+            })),
+          };
+        }
+        if (key === targetKey) {
+          return {
+            ...crew,
+            suggested_driver_id: targetSuggested,
+            members: targetMembers.map((member) => ({
+              ...member,
+              is_suggested_driver: member.user_id === targetSuggested,
+            })),
+          };
+        }
+        return crew;
+      });
+    });
+  };
 
   const handleSave = async (crew: CrewGroup) => {
     const key = crewKey(crew);
     const driverId = overrideDriver[key] ?? crew.suggested_driver_id;
     if (!driverId) return alert("Nessun guidatore selezionato");
+    const driver = crew.members.find((member) => member.user_id === driverId);
+    if (!driver || crew.members.length > Math.min(maxPax, driver.max_passengers)) return;
     setSaving(key);
     try {
       await api.saveCrew({
@@ -72,6 +143,7 @@ export default function EquipaggiPage() {
         work_site_code: crew.work_site_code,
         driver_user_id: driverId,
         member_user_ids: crew.members.map((m) => m.user_id),
+        max_size: maxPax,
       });
       setSavedKeys((prev) => new Set([...prev, key]));
     } catch (e: unknown) {
@@ -141,6 +213,16 @@ export default function EquipaggiPage() {
           const c = colors(crew.location_code);
           const isSaved = savedKeys.has(key);
           const driverId = overrideDriver[key] ?? crew.suggested_driver_id;
+          const sameLocationCrews = crews.filter((other) =>
+            other.date === crew.date
+            && other.work_site_code === crew.work_site_code
+            && other.location_code === crew.location_code
+          );
+          const otherCrews = sameLocationCrews.filter((other) => crewKey(other) !== key);
+          const groupHasSavedCrew = sameLocationCrews.some((other) => savedKeys.has(crewKey(other)));
+          const selectedDriver = crew.members.find((member) => member.user_id === driverId);
+          const crewCapacity = selectedDriver ? Math.min(maxPax, selectedDriver.max_passengers) : maxPax;
+          const overCapacity = crew.members.length > crewCapacity;
 
           return (
             <div key={key} className={`card space-y-3 ${isSaved ? "ring-2 ring-green-400" : ""}`}>
@@ -150,7 +232,9 @@ export default function EquipaggiPage() {
                   {c.label}
                   {crew.crew_index > 0 && <span className="ml-1 opacity-60">#{crew.crew_index + 1}</span>}
                 </span>
-                <span className="text-xs text-gray-400">{crew.members.length} persone</span>
+                <span className={`text-xs ${overCapacity ? "font-medium text-red-600" : "text-gray-400"}`}>
+                  {crew.members.length}/{crewCapacity} persone
+                </span>
               </div>
 
               {/* Members */}
@@ -160,35 +244,88 @@ export default function EquipaggiPage() {
                   return (
                     <li
                       key={m.user_id}
-                      className={`flex items-center gap-2 p-2 rounded-lg text-sm transition-colors ${
+                      className={`rounded-lg p-2 text-sm transition-colors ${
                         isDriver ? "bg-blue-50 border border-blue-200" : "bg-gray-50"
                       }`}
                     >
-                      {m.has_car ? (
-                        <button
-                          onClick={() => setOverrideDriver((prev) => ({ ...prev, [key]: m.user_id }))}
-                          title="Scegli come guidatore"
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                            isDriver ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-400 hover:bg-blue-200"
-                          }`}
+                      <div className="flex items-center gap-2">
+                        {m.has_car ? (
+                          <button
+                            onClick={() => {
+                              if (m.max_passengers >= crew.members.length && maxPax >= crew.members.length) {
+                                setOverrideDriver((prev) => ({ ...prev, [key]: m.user_id }));
+                              }
+                            }}
+                            disabled={!isDriver && Math.min(maxPax, m.max_passengers) < crew.members.length}
+                            title={
+                              Math.min(maxPax, m.max_passengers) < crew.members.length
+                                ? `Capienza insufficiente: ${Math.min(maxPax, m.max_passengers)} posti totali, guidatore compreso`
+                                : `Scegli come guidatore · ${m.max_passengers} posti totali`
+                            }
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                              isDriver ? "bg-blue-600 text-white" : "bg-gray-200 text-gray-400 hover:bg-blue-200"
+                            }`}
+                          >
+                            G
+                          </button>
+                        ) : (
+                          <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-300 text-xs">🚶</div>
+                        )}
+                        <span className="flex-1 font-medium text-gray-800">{m.name}</span>
+                        {m.has_car && (
+                          <span className="text-[10px] text-gray-400" title="Posti totali, guidatore compreso">
+                            {m.max_passengers} posti
+                          </span>
+                        )}
+                        <span className="text-xs text-gray-400">G:{m.g_factor}%</span>
+                        {m.is_driver_volunteer && !isDriver && (
+                          <span className="text-xs text-emerald-600" title="Volontario">★</span>
+                        )}
+                        {m.late_departure && (
+                          <span className="text-xs text-amber-500" title={`Uscita tardiva: ${m.late_departure}`}>⚠</span>
+                        )}
+                      </div>
+                      {!isDriver && otherCrews.length > 0 && (
+                        <select
+                          aria-label={`Sposta ${m.name} in un altro equipaggio`}
+                          title="Puoi modificare i gruppi prima di salvare un equipaggio del punto di partenza"
+                          value=""
+                          onChange={(event) => {
+                            if (event.target.value) movePassenger(m.user_id, key, event.target.value);
+                          }}
+                          disabled={groupHasSavedCrew || saving !== null}
+                          className="input mt-2 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          G
-                        </button>
-                      ) : (
-                        <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-gray-300 text-xs">🚶</div>
-                      )}
-                      <span className="flex-1 font-medium text-gray-800">{m.name}</span>
-                      <span className="text-xs text-gray-400">G:{m.g_factor}%</span>
-                      {m.is_driver_volunteer && !isDriver && (
-                        <span className="text-xs text-emerald-600" title="Volontario">★</span>
-                      )}
-                      {m.late_departure && (
-                        <span className="text-xs text-amber-500" title={`Uscita tardiva: ${m.late_departure}`}>⚠</span>
+                          <option value="">Sposta in un altro equipaggio…</option>
+                          {otherCrews.map((other) => {
+                            const otherKey = crewKey(other);
+                            const otherDriverId = overrideDriver[otherKey] ?? other.suggested_driver_id;
+                            const otherDriver = other.members.find((member) => member.user_id === otherDriverId);
+                            const otherCapacity = otherDriver
+                              ? Math.min(maxPax, otherDriver.max_passengers)
+                              : maxPax;
+                            const capacityLabel = otherDriver
+                              ? `${other.members.length}/${otherCapacity}${other.members.length >= otherCapacity ? " pieno" : ""}`
+                              : `${other.members.length}/${maxPax} max · senza guidatore`;
+
+                            return (
+                              <option key={otherKey} value={otherKey}>
+                                Equipaggio #{other.crew_index + 1} · {capacityLabel}
+                              </option>
+                            );
+                          })}
+                        </select>
                       )}
                     </li>
                   );
                 })}
               </ul>
+
+              {overCapacity && (
+                <p role="alert" className="text-xs text-red-600">
+                  Equipaggio oltre la capienza del guidatore ({crewCapacity} posti totali). Scegli un'auto più grande o sposta una persona.
+                </p>
+              )}
 
               {/* Footer */}
               <div className="pt-1 border-t border-gray-100 flex items-center justify-between gap-2">
@@ -201,8 +338,8 @@ export default function EquipaggiPage() {
                 )}
                 <button
                   onClick={() => handleSave(crew)}
-                  disabled={saving === key || isSaved}
-                  className="btn-primary text-xs px-3 py-1.5 disabled:opacity-40"
+                  disabled={saving === key || isSaved || overCapacity || !driverId}
+                  className="btn-primary text-xs px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {saving === key ? "..." : isSaved ? "Salvato" : "Salva"}
                 </button>
@@ -219,6 +356,11 @@ export default function EquipaggiPage() {
           Il sistema suggerisce chi ha il <strong>Fattore G più basso</strong> (ha guidato meno in proporzione
           alle presenze). Clicca sulla <strong>G</strong> accanto a un membro per sovrascrivere.
           I volontari espliciti (★) hanno la precedenza sul calcolo automatico.
+        </p>
+        <p className="text-xs text-blue-600">
+          Se ci sono più equipaggi dallo stesso punto, puoi spostare i passeggeri prima di salvare.
+          I posti indicati includono il guidatore. Gli equipaggi oltre capienza vanno riequilibrati;
+          dopo il primo salvataggio i trasferimenti sono bloccati.
         </p>
       </div>
     </div>

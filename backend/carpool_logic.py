@@ -121,12 +121,13 @@ async def compute_crews(
                     user_id=user.id,
                     name=user.name,
                     has_car=user.has_car,
+                    max_passengers=user.max_passengers,
                     is_driver_volunteer=avail.is_driver_volunteer,
                     g_factor=g,
                     is_suggested_driver=False,
                     late_departure=avail.late_departure,
                 ))
-                if user.has_car:
+                if user.has_car and user.max_passengers >= len(chunk):
                     eligible_drivers.append((g, user.id, avail.is_driver_volunteer))
 
             # Pick suggested driver:

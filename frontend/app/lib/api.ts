@@ -38,6 +38,7 @@ export interface CrewMember {
   user_id: number;
   name: string;
   has_car: boolean;
+  max_passengers: number;
   is_driver_volunteer: boolean;
   g_factor: number;
   is_suggested_driver: boolean;
@@ -83,6 +84,7 @@ export interface SaveCrewPayload {
   work_site_code: string;
   driver_user_id: number;
   member_user_ids: number[];
+  max_size: number;
   notes?: string;
 }
 

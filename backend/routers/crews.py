@@ -57,13 +57,20 @@ async def save_crew(
         raise HTTPException(status_code=400, detail="Il guidatore deve essere un membro dell'equipaggio")
 
     crew_size = len(data.member_user_ids)
+    driver = next(member for member in members if member.id == data.driver_user_id)
+    capacity = min(data.max_size, driver.max_passengers)
+    if crew_size > capacity:
+        raise HTTPException(
+            status_code=400,
+            detail=f"L'equipaggio supera la capienza di {capacity} posti del guidatore selezionato",
+        )
 
     crew = Crew(
         date=data.date,
         location_code=data.location_code,
         work_site_code=data.work_site_code,
         driver_user_id=data.driver_user_id,
-        max_size=crew_size,
+        max_size=capacity,
         notes=data.notes,
     )
     db.add(crew)

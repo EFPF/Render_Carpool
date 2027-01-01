@@ -170,6 +170,7 @@ class CrewMemberOut(BaseModel):
     user_id: int
     name: str
     has_car: bool
+    max_passengers: int
     is_driver_volunteer: bool
     g_factor: float
     is_suggested_driver: bool
@@ -191,6 +192,7 @@ class SaveCrewRequest(BaseModel):
     work_site_code: str
     driver_user_id: int
     member_user_ids: List[int]
+    max_size: int = Field(default=5, ge=4, le=5)
     notes: Optional[str] = None
 
 class SavedCrewOut(BaseModel):

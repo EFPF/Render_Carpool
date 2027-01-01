@@ -167,7 +167,7 @@ export default function ImpostazioniPage() {
 
         {hasCar && (
           <div>
-            <label className="label">Capienza massima auto</label>
+            <label className="label">Posti totali auto (guidatore compreso)</label>
             <div className="flex gap-2">
               {[4, 5].map((n) => (
                 <button
@@ -177,7 +177,7 @@ export default function ImpostazioniPage() {
                     maxPax === n ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
                   }`}
                 >
-                  {n} persone
+                  {n} posti
                 </button>
               ))}
             </div>
