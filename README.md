@@ -100,8 +100,13 @@ npm run dev
 ### ⚙️ Profilo
 - Nome, auto sì/no, capienza max (4 o 5), luogo abituale
 - Sede di lavoro predefinita selezionabile e salvata nel profilo
-- Gli amministratori possono aggiungere luoghi di partenza e sedi di arrivo, modificarne i nomi e gestire gli utenti nelle impostazioni
-- Gli account rimossi vengono disattivati; disponibilità e storico restano conservati
+- Gli amministratori possono aggiungere luoghi di partenza e sedi di arrivo e modificarne i nomi
+
+### 🛠️ Gestione utenti (solo admin)
+- Aggiunta, disattivazione e modifica dei dati carpool degli utenti
+- Storico delle modifiche con amministratore, data e valori precedenti/nuovi
+- Reset password con password temporanea mostrata una sola volta; al successivo accesso l'utente deve impostarne una personale
+- Il reset invalida le sessioni già attive; gli account disattivati possono essere riattivati e conservano disponibilità e storico
 
 ---
 
@@ -139,6 +144,8 @@ carpool/
     │   ├── fattore-g/page.tsx
     │   ├── storico/page.tsx
     │   ├── impostazioni/page.tsx
+    │   ├── utenti/page.tsx
+    │   ├── cambia-password/page.tsx
     │   ├── login/page.tsx
     │   ├── components/
     │   │   ├── Nav.tsx

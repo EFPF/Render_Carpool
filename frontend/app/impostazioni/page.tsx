@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
-import { api, LOCATION_COLORS, LocationInfo, User, WorkSiteInfo } from "@/app/lib/api";
+import { api, LOCATION_COLORS, LocationInfo, WorkSiteInfo } from "@/app/lib/api";
 
 export default function ImpostazioniPage() {
   const { user, loadMe } = useAuthStore();
@@ -20,16 +20,6 @@ export default function ImpostazioniPage() {
   const [newWorkSiteCode, setNewWorkSiteCode] = useState("");
   const [newWorkSiteName, setNewWorkSiteName] = useState("");
   const [workSiteNames, setWorkSiteNames] = useState<Record<string, string>>({});
-  const [adminUsers, setAdminUsers] = useState<User[]>([]);
-  const [newUserName, setNewUserName] = useState("");
-  const [newUserEmail, setNewUserEmail] = useState("");
-  const [newUserPassword, setNewUserPassword] = useState("");
-  const [newUserHasCar, setNewUserHasCar] = useState(true);
-  const [newUserMaxPax, setNewUserMaxPax] = useState(5);
-  const [newUserHomeLocation, setNewUserHomeLocation] = useState("");
-  const [newUserDefaultWorkSite, setNewUserDefaultWorkSite] = useState("");
-  const [creatingUser, setCreatingUser] = useState(false);
-  const [deactivatingUserId, setDeactivatingUserId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -43,17 +33,12 @@ export default function ImpostazioniPage() {
       setMaxPax(u.max_passengers);
       setHomeLoc(u.home_location ?? "VB");
       setDefaultWorkSite(u.default_work_site ?? "ARC");
-      if (u.is_admin) {
-        api.adminUsers().then(setAdminUsers).catch((e: unknown) => setError((e as Error).message));
-      }
     });
     api.locations().then((items) => {
       setLocations(items);
-      setNewUserHomeLocation((current) => current || items[0]?.code || "");
     }).catch((e: unknown) => setError((e as Error).message));
     api.workSites().then((items) => {
       setWorkSites(items);
-      setNewUserDefaultWorkSite((current) => current || items[0]?.code || "");
     }).catch((e: unknown) => setError((e as Error).message));
   }, [loadMe, router]);
 
@@ -146,44 +131,6 @@ export default function ImpostazioniPage() {
       window.dispatchEvent(new Event("workSitesChanged"));
     } catch (e: unknown) {
       setError((e as Error).message);
-    }
-  };
-
-  const handleAddUser = async () => {
-    setCreatingUser(true);
-    setError("");
-    try {
-      const created = await api.createUser({
-        name: newUserName.trim(),
-        email: newUserEmail.trim(),
-        password: newUserPassword,
-        has_car: newUserHasCar,
-        max_passengers: newUserMaxPax,
-        home_location: newUserHomeLocation || null,
-        default_work_site: newUserDefaultWorkSite || null,
-      });
-      setAdminUsers((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
-      setNewUserName("");
-      setNewUserEmail("");
-      setNewUserPassword("");
-    } catch (e: unknown) {
-      setError((e as Error).message);
-    } finally {
-      setCreatingUser(false);
-    }
-  };
-
-  const handleDeactivateUser = async (target: User) => {
-    if (!window.confirm(`Disattivare l'account di ${target.name}? Lo storico verrà conservato.`)) return;
-    setDeactivatingUserId(target.id);
-    setError("");
-    try {
-      const deactivated = await api.deactivateUser(target.id);
-      setAdminUsers((current) => current.map((item) => item.id === deactivated.id ? deactivated : item));
-    } catch (e: unknown) {
-      setError((e as Error).message);
-    } finally {
-      setDeactivatingUserId(null);
     }
   };
 
@@ -325,104 +272,6 @@ export default function ImpostazioniPage() {
             Aggiungi luogo
           </button>
           <p className="text-xs text-gray-400">Il codice deve contenere da 2 a 10 lettere o numeri e non può essere modificato.</p>
-        </div>
-      )}
-
-      {user.is_admin && (
-        <div className="card space-y-4">
-          <p className="section-title">Gestione utenti</p>
-          <div className="space-y-2">
-            {adminUsers.map((managedUser) => (
-              <div key={managedUser.id} className="flex items-center gap-2 rounded-lg bg-gray-50 p-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-800">{managedUser.name}</p>
-                  <p className="truncate text-xs text-gray-500">{managedUser.email}</p>
-                  {!managedUser.is_active && <p className="text-xs text-amber-700">Account disattivato</p>}
-                </div>
-                {managedUser.is_active && (
-                  <button
-                    onClick={() => handleDeactivateUser(managedUser)}
-                    disabled={deactivatingUserId === managedUser.id}
-                    className="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs text-red-600 hover:bg-red-50 disabled:opacity-40"
-                  >
-                    {deactivatingUserId === managedUser.id ? "..." : "Disattiva"}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-3 border-t border-gray-100 pt-4">
-            <p className="text-sm font-medium text-gray-800">Aggiungi utente</p>
-            <input
-              className="input"
-              placeholder="Nome"
-              aria-label="Nome nuovo utente"
-              value={newUserName}
-              onChange={(e) => setNewUserName(e.target.value)}
-            />
-            <input
-              className="input"
-              type="email"
-              placeholder="Email"
-              aria-label="Email nuovo utente"
-              value={newUserEmail}
-              onChange={(e) => setNewUserEmail(e.target.value)}
-            />
-            <input
-              className="input"
-              type="password"
-              placeholder="Password iniziale"
-              aria-label="Password iniziale nuovo utente"
-              value={newUserPassword}
-              onChange={(e) => setNewUserPassword(e.target.value)}
-            />
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={newUserHasCar}
-                onChange={(e) => setNewUserHasCar(e.target.checked)}
-              />
-              Possiede un&apos;auto
-            </label>
-            {newUserHasCar && (
-              <select
-                className="input"
-                aria-label="Capienza massima auto nuovo utente"
-                value={newUserMaxPax}
-                onChange={(e) => setNewUserMaxPax(Number(e.target.value))}
-              >
-                <option value={4}>4 persone</option>
-                <option value={5}>5 persone</option>
-              </select>
-            )}
-            <select
-              className="input"
-              aria-label="Luogo abituale nuovo utente"
-              value={newUserHomeLocation}
-              onChange={(e) => setNewUserHomeLocation(e.target.value)}
-            >
-              <option value="">Nessun luogo preferito</option>
-              {locations.map((location) => <option key={location.code} value={location.code}>{location.name}</option>)}
-            </select>
-            <select
-              className="input"
-              aria-label="Sede predefinita nuovo utente"
-              value={newUserDefaultWorkSite}
-              onChange={(e) => setNewUserDefaultWorkSite(e.target.value)}
-            >
-              <option value="">Nessuna sede predefinita</option>
-              {workSites.map((site) => <option key={site.code} value={site.code}>{site.name}</option>)}
-            </select>
-            <button
-              onClick={handleAddUser}
-              disabled={creatingUser || !newUserName.trim() || !newUserEmail.trim() || !newUserPassword}
-              className="btn-primary w-full py-2 disabled:opacity-40"
-            >
-              {creatingUser ? "Creazione..." : "Aggiungi utente"}
-            </button>
-            <p className="text-xs text-gray-400">Disattivando un account, disponibilità e storico vengono conservati.</p>
-          </div>
         </div>
       )}
 

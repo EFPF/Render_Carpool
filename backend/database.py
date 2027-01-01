@@ -29,3 +29,11 @@ async def ensure_schema():
             await conn.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN default_work_site VARCHAR(10)"
             )
+        if "must_change_password" not in column_names:
+            await conn.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT 0"
+            )
+        if "token_version" not in column_names:
+            await conn.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"
+            )

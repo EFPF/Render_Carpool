@@ -39,6 +39,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ user });
     } catch {
       clearToken();
+      set({ user: null });
     }
   },
 }));

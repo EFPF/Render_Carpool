@@ -9,7 +9,9 @@ export default function LoginPage() {
   const { login, loading, error, user } = useAuthStore();
   const router = useRouter();
 
-  useEffect(() => { if (user) router.push("/"); }, [user, router]);
+  useEffect(() => {
+    if (user) router.replace(user.must_change_password ? "/cambia-password" : "/");
+  }, [user, router]);
 
   const DEMO_ACCOUNTS = [
     { email: "admin@carpool.it",   password: "admin1234", name: "Admin"   },

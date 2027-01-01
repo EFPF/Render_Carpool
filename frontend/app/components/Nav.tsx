@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "@/app/lib/store";
-import { api, WorkSiteInfo } from "@/app/lib/api";
+import { api, getToken, WorkSiteInfo } from "@/app/lib/api";
 
 const links = [
   { href: "/",           label: "Disponibilità" },
@@ -25,11 +25,22 @@ export default function Nav() {
   useEffect(() => { loadMe(); }, [loadMe]);
 
   useEffect(() => {
+    if (user?.must_change_password && pathname !== "/cambia-password") {
+      router.replace("/cambia-password");
+    }
+  }, [pathname, router, user?.must_change_password]);
+
+  useEffect(() => {
+    if (!user && !getToken() && pathname !== "/login") router.replace("/login");
+  }, [pathname, router, user]);
+
+  useEffect(() => {
     if (user?.default_work_site) setSede(user.default_work_site);
   }, [user?.default_work_site]);
 
   useEffect(() => {
     const loadWorkSites = () => {
+      if (!user || user.must_change_password) return;
       api.workSites().then((items) => {
         setWorkSites(items);
         setSede((current) => {
@@ -107,8 +118,8 @@ export default function Nav() {
         </div>
 
         {/* Tab nav */}
-        <nav className="flex gap-1 -mb-px overflow-x-auto">
-          {links.map((l) => {
+        {!user.must_change_password && <nav className="flex gap-1 -mb-px overflow-x-auto">
+          {[...links, ...(user.is_admin ? [{ href: "/utenti", label: "Utenti" }] : [])].map((l) => {
             const active = pathname === l.href;
             return (
               <Link
@@ -124,7 +135,7 @@ export default function Nav() {
               </Link>
             );
           })}
-        </nav>
+        </nav>}
       </div>
     </header>
   );

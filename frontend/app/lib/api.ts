@@ -10,6 +10,15 @@ export interface User {
   default_work_site: string | null;
   is_active: boolean;
   is_admin: boolean;
+  must_change_password?: boolean;
+}
+
+export interface AdminAuditEntry {
+  id: number;
+  actor_name: string;
+  action: string;
+  changes: Record<string, { from?: unknown; to?: unknown }>;
+  created_at: string;
 }
 
 export interface Availability {
@@ -118,6 +127,10 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
 
   if (!res.ok) {
+    if (res.status === 401 && path !== "/auth/login" && typeof window !== "undefined") {
+      clearToken();
+      if (window.location.pathname !== "/login") window.location.assign("/login");
+    }
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail ?? "Errore sconosciuto");
   }
@@ -136,6 +149,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+  changePassword: (current_password: string, new_password: string) =>
+    apiFetch<{ access_token: string }>("/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    }),
 
   me: () => apiFetch<User>("/auth/me"),
 
@@ -148,12 +166,24 @@ export const api = {
   listUsers: (workSite?: string) =>
     apiFetch<User[]>(`/users${workSite ? `?work_site=${encodeURIComponent(workSite)}` : ""}`),
   adminUsers: () => apiFetch<User[]>("/users/admin"),
+  updateAdminUser: (userId: number, data: {
+    has_car: boolean; max_passengers: number;
+    home_location: string | null; default_work_site: string | null;
+  }) => apiFetch<User>(`/users/admin/${userId}`, {
+    method: "PATCH", body: JSON.stringify(data),
+  }),
+  resetUserPassword: (userId: number) =>
+    apiFetch<{ temporary_password: string }>(`/users/admin/${userId}/password-reset`, { method: "POST" }),
+  userAudit: (userId: number) =>
+    apiFetch<AdminAuditEntry[]>(`/users/admin/${userId}/audit`),
   createUser: (data: {
     email: string; name: string; password: string; has_car: boolean;
     max_passengers: number; home_location: string | null; default_work_site: string | null;
   }) => apiFetch<User>("/users", { method: "POST", body: JSON.stringify(data) }),
   deactivateUser: (userId: number) =>
     apiFetch<User>(`/users/admin/${userId}/deactivate`, { method: "PATCH" }),
+  activateUser: (userId: number) =>
+    apiFetch<User>(`/users/admin/${userId}/activate`, { method: "PATCH" }),
 
   updateMe: (data: Partial<User>) =>
     apiFetch<User>("/users/me", { method: "PATCH", body: JSON.stringify(data) }),

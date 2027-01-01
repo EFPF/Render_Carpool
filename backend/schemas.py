@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from typing import Optional, List
+from typing import Any, Optional, List
 from datetime import date, datetime
 
 
@@ -22,7 +22,7 @@ class TokenData(BaseModel):
 class UserCreate(BaseModel):
     email: EmailStr
     name: str
-    password: str
+    password: str = Field(min_length=8, max_length=128)
     has_car: bool = True
     max_passengers: int = 5
     home_location: Optional[str] = None
@@ -35,7 +35,13 @@ class UserUpdate(BaseModel):
     home_location: Optional[str] = None
     default_work_site: Optional[str] = None
 
-class UserOut(BaseModel):
+class AdminCarpoolUpdate(BaseModel):
+    has_car: bool
+    max_passengers: int = Field(ge=4, le=5)
+    home_location: Optional[str]
+    default_work_site: Optional[str]
+
+class UserPublicOut(BaseModel):
     id: int
     email: str
     name: str
@@ -47,6 +53,23 @@ class UserOut(BaseModel):
     is_admin: bool = False
 
     model_config = {"from_attributes": True}
+
+class UserOut(UserPublicOut):
+    must_change_password: bool = False
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+class PasswordResetOut(BaseModel):
+    temporary_password: str
+
+class AdminAuditOut(BaseModel):
+    id: int
+    actor_name: str
+    action: str
+    changes: dict[str, dict[str, Any]]
+    created_at: datetime
 
 
 # ── Location ──────────────────────────────────────────────────────────────────
