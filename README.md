@@ -29,7 +29,7 @@ chmod +x start.sh
 
 ### Windows
 
-Doppio click su `start.bat`
+Doppio click su `start.bat`; lo script apre automaticamente l'app nel browser appena il frontend è pronto.
 
 ### Manuale (passo per passo)
 

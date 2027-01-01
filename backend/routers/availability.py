@@ -49,8 +49,12 @@ async def list_availabilities(
         User.is_active == True,
         User.is_admin == False,
     ]
-    if not current_user.is_admin:
-        preferred_work_site = current_user.default_work_site or work_site
+    preferred_work_site = (
+        current_user.default_work_site
+        if not current_user.is_admin
+        else work_site
+    )
+    if preferred_work_site:
         conditions.append(User.default_work_site == preferred_work_site)
 
     result = await db.execute(

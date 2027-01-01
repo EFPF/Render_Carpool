@@ -18,13 +18,11 @@ async def list_users(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    effective_work_site = (
-        current_user.default_work_site
-        if not current_user.is_admin and current_user.default_work_site
-        else work_site
-    )
+    effective_work_site = work_site
+    if not current_user.is_admin:
+        effective_work_site = current_user.default_work_site or work_site
     query = select(User).where(User.is_active == True, User.is_admin == False)
-    if not current_user.is_admin and effective_work_site:
+    if effective_work_site:
         query = query.where(User.default_work_site == effective_work_site)
     result = await db.execute(
         query.order_by(User.name)

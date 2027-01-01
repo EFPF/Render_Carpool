@@ -23,9 +23,11 @@ async def suggest_crews(
 ):
     if max_passengers not in (4, 5):
         raise HTTPException(status_code=400, detail="max_passengers deve essere 4 o 5")
-    preferred_work_site = None
-    if not current_user.is_admin:
-        preferred_work_site = current_user.default_work_site or work_site
+    preferred_work_site = (
+        current_user.default_work_site
+        if not current_user.is_admin
+        else work_site
+    )
     return await compute_crews(
         target_date,
         work_site,

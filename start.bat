@@ -35,7 +35,7 @@ if errorlevel 1 (
 )
 
 echo Avvio backend su http://localhost:8000
-start "CarPool Backend" cmd /k ""%~dp0backend\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+start "CarPool Backend" /D "%~dp0backend" cmd /k ""%~dp0backend\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
 
 :: Frontend
 echo.
@@ -51,9 +51,9 @@ if errorlevel 1 (
 
 where pnpm.cmd >nul 2>&1
 if errorlevel 1 (
-    npm.cmd install
+    call npm.cmd install
 ) else (
-    pnpm.cmd install
+    call pnpm.cmd install
 )
 if errorlevel 1 (
     echo Installazione delle dipendenze frontend fallita.
@@ -62,7 +62,16 @@ if errorlevel 1 (
 )
 
 echo Avvio frontend su http://localhost:3000
-start "CarPool Frontend" cmd /k "cd /d "%~dp0frontend" && npm.cmd run dev"
+start "CarPool Frontend" /D "%~dp0frontend" cmd /k "npm.cmd run dev"
+
+echo Attendo che il frontend sia pronto...
+powershell.exe -NoProfile -Command "$deadline = (Get-Date).AddSeconds(90); do { try { $response = Invoke-WebRequest -Uri 'http://127.0.0.1:3000' -UseBasicParsing -TimeoutSec 2; if ($response.StatusCode -eq 200) { Start-Process 'http://localhost:3000'; exit 0 } } catch { }; Start-Sleep -Seconds 1 } while ((Get-Date) -lt $deadline); exit 1"
+if errorlevel 1 (
+    echo Il frontend non risponde su http://localhost:3000.
+    echo Controlla la finestra CarPool Frontend per i dettagli.
+    pause
+    exit /b 1
+)
 
 echo.
 echo ================================

@@ -24,7 +24,7 @@ async def all_g_factors(
         else work_site
     )
     query = select(User).where(User.is_active == True, User.is_admin == False)
-    if not current_user.is_admin:
+    if effective_work_site:
         query = query.where(User.default_work_site == effective_work_site)
     result = await db.execute(query.order_by(User.name))
     users = result.scalars().all()
