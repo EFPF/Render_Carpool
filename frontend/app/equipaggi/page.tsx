@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
 import { api, CrewGroup, LocationInfo, LOCATION_COLORS } from "@/app/lib/api";
-import { getWeekDates, DAYS_FULL_IT, weekLabel } from "@/app/lib/dates";
+import { getWeekDates, DAYS_IT, DAYS_FULL_IT, weekLabel } from "@/app/lib/dates";
 
 export default function EquipaggiPage() {
   const { user, loadMe } = useAuthStore();
@@ -107,16 +107,21 @@ export default function EquipaggiPage() {
       </div>
 
       {/* Day selector */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="grid grid-cols-5 gap-1 pb-1 md:flex md:gap-2">
         {dates.map((d, i) => (
           <button
             key={d}
+            type="button"
+            aria-label={`${DAYS_FULL_IT[i]} ${d.slice(8)}`}
+            aria-pressed={selectedDate === d}
             onClick={() => setSelectedDate(d)}
-            className={`px-4 py-2 rounded-xl text-sm whitespace-nowrap transition-colors ${
+            className={`min-w-0 rounded-xl px-1 py-2 text-[11px] text-center transition-colors md:px-4 md:text-sm md:whitespace-nowrap ${
               selectedDate === d ? "bg-blue-600 text-white font-medium shadow" : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
             }`}
           >
-            {DAYS_FULL_IT[i]} <span className="opacity-60 text-xs">{d.slice(8)}</span>
+            <span className="md:hidden">{DAYS_IT[i]}</span>
+            <span className="hidden md:inline">{DAYS_FULL_IT[i]}</span>
+            <span className="ml-0.5 opacity-60 text-[10px] md:ml-1 md:text-xs">{d.slice(8)}</span>
           </button>
         ))}
       </div>

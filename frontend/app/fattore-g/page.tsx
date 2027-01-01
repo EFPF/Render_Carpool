@@ -34,6 +34,10 @@ export default function FattoreGPage() {
 
   const maxG = Math.max(...stats.map((s) => s.g_factor), 1);
   const nextDriver = stats.filter((s) => s.has_car)[0];
+  const gColors = (value: number) => ({
+    bar: value < 20 ? "bg-green-400" : value < 50 ? "bg-blue-400" : value < 75 ? "bg-amber-400" : "bg-red-400",
+    text: value < 20 ? "text-green-600" : value < 50 ? "text-blue-600" : value < 75 ? "text-amber-600" : "text-red-600",
+  });
 
   return (
     <div className="space-y-4">
@@ -66,9 +70,51 @@ export default function FattoreGPage() {
           </div>
         )}
 
+        {!loading && (
+          <div className="md:hidden space-y-2">
+            {stats.map((s, i) => {
+              const barW = maxG > 0 ? (s.g_factor / maxG) * 100 : 0;
+              const colors = gColors(s.g_factor);
+              const isMe = s.user_id === user.id;
+              return (
+                <article key={s.user_id} className={`rounded-xl border p-3 ${isMe ? "border-blue-200 bg-blue-50/50" : "border-gray-100 bg-gray-50"}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-gray-800">
+                        <span className="mr-1.5 text-xs text-gray-400">#{i + 1}</span>
+                        {s.name}
+                        {isMe && <span className="ml-1 text-xs text-blue-500">(tu)</span>}
+                      </p>
+                      <p className="mt-0.5 text-xs text-gray-500">{s.has_car ? "🚗 Possiede un'auto" : "🚶 Non possiede un'auto"}</p>
+                    </div>
+                    <span className={`shrink-0 text-sm font-semibold ${colors.text}`}>{s.g_factor}%</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                    <div className={`h-full rounded-full transition-all ${colors.bar}`} style={{ width: `${barW}%` }} />
+                  </div>
+                  <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-200 pt-2 text-center">
+                    <div>
+                      <dt className="text-[10px] text-gray-500">Guidato</dt>
+                      <dd className="text-sm font-medium text-gray-800">{s.times_driven}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-gray-500">Presenze</dt>
+                      <dd className="text-sm font-medium text-gray-800">{s.times_available}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-gray-500">Peso tot.</dt>
+                      <dd className="text-sm font-medium text-gray-800">{s.weighted_drives.toFixed(1)}</dd>
+                    </div>
+                  </dl>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
         {/* Table */}
         {!loading && (
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-400 font-medium border-b border-gray-100">
@@ -84,7 +130,7 @@ export default function FattoreGPage() {
                 {stats.map((s, i) => {
                   const barW = maxG > 0 ? (s.g_factor / maxG) * 100 : 0;
                   const isMe = s.user_id === user.id;
-                  const barColor = s.g_factor < 20 ? "bg-green-400" : s.g_factor < 50 ? "bg-blue-400" : s.g_factor < 75 ? "bg-amber-400" : "bg-red-400";
+                  const colors = gColors(s.g_factor);
                   return (
                     <tr key={s.user_id} className={isMe ? "bg-blue-50/50" : ""}>
                       <td className="py-3 pr-4 font-medium text-gray-800">
@@ -98,11 +144,9 @@ export default function FattoreGPage() {
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-2">
                           <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${barW}%` }} />
+                            <div className={`h-full rounded-full transition-all ${colors.bar}`} style={{ width: `${barW}%` }} />
                           </div>
-                          <span className={`text-xs font-semibold w-10 text-right ${
-                            s.g_factor < 20 ? "text-green-600" : s.g_factor < 50 ? "text-blue-600" : s.g_factor < 75 ? "text-amber-600" : "text-red-600"
-                          }`}>{s.g_factor}%</span>
+                          <span className={`text-xs font-semibold w-10 text-right ${colors.text}`}>{s.g_factor}%</span>
                         </div>
                       </td>
                       <td className="py-3 text-center">

@@ -131,7 +131,7 @@ export default function Nav() {
       <div className="max-w-5xl mx-auto px-4">
         {/* Top bar */}
         <div className="flex items-center justify-between h-14">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
               <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path d="M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h11a2 2 0 012 2v3m-4 9h8a2 2 0 002-2v-5a2 2 0 00-2-2h-8a2 2 0 00-2 2v5a2 2 0 002 2z" />
@@ -156,9 +156,10 @@ export default function Nav() {
                       title={`Luogo di arrivo: ${site.name} (${site.code})`}
                       aria-label={`Luogo di arrivo ${site.name}`}
                       onClick={() => setSede(site.code)}
-                      className={`px-3 py-1.5 transition-colors ${sede === site.code ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
+                      className={`px-2 py-1.5 transition-colors md:px-3 ${sede === site.code ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-50"}`}
                     >
-                      {site.name}
+                      <span className="md:hidden">{site.code}</span>
+                      <span className="hidden md:inline">{site.name}</span>
                     </button>
                   ))}
                 </div>
