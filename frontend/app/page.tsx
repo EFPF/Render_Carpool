@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/app/lib/store";
 import { api, Availability, LocationInfo, LOCATION_COLORS, WorkSiteInfo, getToken } from "@/app/lib/api";
-import { getWeekDates, weekLabel, DAYS_IT, DAYS_FULL_IT } from "@/app/lib/dates";
+import { getWeekDates, weekLabel, DAYS_IT } from "@/app/lib/dates";
 import AvailCell from "@/app/components/AvailCell";
 import AvailModal from "@/app/components/AvailModal";
 
@@ -136,16 +136,20 @@ export default function Home() {
       </div>
 
       {/* Grid */}
-      <div className="card overflow-x-auto">
-        {loading ? (
-          <div className="py-12 text-center text-gray-400 text-sm">Caricamento...</div>
-        ) : (
-          <table className="w-full min-w-[500px]">
+      {loading ? (
+        <div className="card py-12 text-center text-sm text-gray-400">Caricamento...</div>
+      ) : (
+        <div className="card overflow-x-auto p-2 md:p-5">
+          <table className="w-full table-fixed md:min-w-[500px]">
+            <colgroup>
+              <col className="w-[72px] md:w-[100px]" />
+              {dates.map((date) => <col key={date} />)}
+            </colgroup>
             <thead>
               <tr>
-                <th className="text-left text-xs text-gray-500 font-medium pb-3 pr-4 min-w-[100px]">Persona</th>
+                <th className="text-left text-[10px] md:text-xs text-gray-500 font-medium pb-3 pr-1 md:pr-4">Persona</th>
                 {dates.map((d, i) => (
-                  <th key={d} className="text-center text-xs text-gray-500 font-medium pb-3 px-1">
+                  <th key={d} className="text-center text-[10px] md:text-xs text-gray-500 font-medium pb-3 px-0 md:px-1">
                     <div>{DAYS_IT[i]}</div>
                     <div className="text-gray-300 font-normal">{d.slice(8)}</div>
                   </th>
@@ -155,19 +159,20 @@ export default function Home() {
             <tbody className="divide-y divide-gray-50">
               {users.map((u) => (
                 <tr key={u.id} className={u.id === user.id ? "bg-blue-50/40" : ""}>
-                  <td className="py-2 pr-4">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-medium text-gray-900 truncate max-w-[90px]">{u.name}</span>
+                  <td className="py-2 pr-1 md:pr-4">
+                    <div className="flex min-w-0 items-center gap-0.5 md:gap-1.5">
+                      <span className="text-[10px] md:text-sm font-medium text-gray-900 truncate max-w-[55px] md:max-w-[90px]">{u.name}</span>
                       {!u.has_car && <span title="Non possiede auto" className="text-gray-300 text-xs">🚶</span>}
-                      {u.id === user.id && <span className="text-xs text-blue-500">(tu)</span>}
+                      {u.id === user.id && <span className="text-[9px] md:text-xs text-blue-500">(tu)</span>}
                     </div>
                   </td>
                   {dates.map((d, di) => {
                     const avail = lookup[d]?.[u.id];
                     const canEdit = user.is_admin || u.id === user.id;
                     return (
-                      <td key={d} className="py-2 px-1 text-center">
+                      <td key={d} className="py-2 px-0 md:px-1 text-center">
                         <AvailCell
+                          compact
                           locationCode={avail?.location_code}
                           locationName={locations.find((location) => location.code === avail?.location_code)?.name}
                           isDriver={avail?.is_driver_volunteer}
@@ -182,8 +187,8 @@ export default function Home() {
               ))}
             </tbody>
           </table>
-        )}
-      </div>
+        </div>
+      )}
 
       <p className="text-xs text-gray-400">
         {user.is_admin

@@ -8,18 +8,23 @@ interface Props {
   lateDeparture?: string | null;
   onClick?: () => void;
   isCurrentUser?: boolean;
+  compact?: boolean;
 }
 
 export default function AvailCell({
-  locationCode, locationName, isDriver, lateDeparture, onClick, isCurrentUser,
+  locationCode, locationName, isDriver, lateDeparture, onClick, isCurrentUser, compact,
 }: Props) {
+  const sizeClass = compact
+    ? "w-8 h-8 text-xs md:w-10 md:h-9 md:text-sm"
+    : "w-10 h-9 text-sm";
+
   if (!locationCode) {
     return (
       <button
         onClick={onClick}
         title="Clicca per aggiungere disponibilità"
-        className={`w-10 h-9 rounded-lg border border-dashed border-gray-200 
-          hover:border-gray-400 hover:bg-gray-50 transition-all text-gray-300 text-xs
+        className={`${sizeClass} rounded-lg border border-dashed border-gray-200
+          hover:border-gray-400 hover:bg-gray-50 transition-all text-gray-300
           ${isCurrentUser ? "cursor-pointer" : "cursor-default opacity-40"}`}
       >
         ·
@@ -36,7 +41,7 @@ export default function AvailCell({
     <button
       onClick={onClick}
       title={`${label}${isDriver ? " – Guidatore" : ""}${lateDeparture ? ` – Uscita: ${lateDeparture}` : ""}`}
-      className={`relative w-10 h-9 rounded-lg border font-medium text-sm
+      className={`relative ${sizeClass} rounded-lg border font-medium
         ${colors.bg} ${colors.text} ${colors.border}
         hover:scale-110 transition-transform shadow-sm
         ${isCurrentUser ? "ring-2 ring-offset-1 ring-current ring-opacity-30" : ""}`}

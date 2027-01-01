@@ -6,13 +6,77 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "@/app/lib/store";
 import { api, getToken, WorkSiteInfo } from "@/app/lib/api";
 
-const links = [
-  { href: "/",           label: "Disponibilità" },
-  { href: "/equipaggi",  label: "Equipaggi"    },
-  { href: "/fattore-g",  label: "Fattore G"    },
-  { href: "/storico",    label: "Storico"       },
-  { href: "/impostazioni", label: "Profilo"    },
+type NavIconName = "calendar" | "car" | "chart" | "clock" | "profile" | "users";
+
+interface NavLinkInfo {
+  href: string;
+  label: string;
+  icon: NavIconName;
+}
+
+const links: NavLinkInfo[] = [
+  { href: "/", label: "Disponibilità", icon: "calendar" },
+  { href: "/equipaggi", label: "Equipaggi", icon: "car" },
+  { href: "/fattore-g", label: "Fattore G", icon: "chart" },
+  { href: "/storico", label: "Storico", icon: "clock" },
+  { href: "/impostazioni", label: "Profilo", icon: "profile" },
 ];
+
+function NavIcon({ name }: { name: NavIconName }) {
+  const iconPaths: Record<NavIconName, React.ReactNode> = {
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+      </>
+    ),
+    car: (
+      <>
+        <path d="m5 11 1.5-5h11L19 11l1.5 2v5h-17v-5L5 11Z" />
+        <path d="M5 11h14M7 18v2M17 18v2M6 15h.01M18 15h.01" />
+      </>
+    ),
+    chart: (
+      <>
+        <path d="M4 20V10h4v10M10 20V4h4v16M16 20v-7h4v7M2 20h20" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    profile: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </>
+    ),
+    users: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle cx="10" cy="7" r="4" />
+        <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-5 w-5 shrink-0 md:h-4 md:w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.8}
+      viewBox="0 0 24 24"
+    >
+      {iconPaths[name]}
+    </svg>
+  );
+}
 
 export default function Nav() {
   const pathname = usePathname();
@@ -118,20 +182,25 @@ export default function Nav() {
         </div>
 
         {/* Tab nav */}
-        {!user.must_change_password && <nav className="flex gap-1 -mb-px overflow-x-auto">
-          {[...links, ...(user.is_admin ? [{ href: "/utenti", label: "Utenti" }] : [])].map((l) => {
+        {!user.must_change_password && <nav
+          aria-label="Navigazione principale"
+          className={`-mb-px grid gap-1 ${user.is_admin ? "grid-cols-6" : "grid-cols-5"} md:flex md:gap-1 md:overflow-x-auto`}
+        >
+          {[...links, ...(user.is_admin ? [{ href: "/utenti", label: "Utenti", icon: "users" as const }] : [])].map((l) => {
             const active = pathname === l.href;
             return (
               <Link
                 key={l.href}
                 href={l.href}
-                className={`whitespace-nowrap px-3 py-2.5 text-sm border-b-2 transition-colors ${
+                aria-current={active ? "page" : undefined}
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 py-2 text-center border-b-2 transition-colors md:flex-row md:gap-2 md:whitespace-nowrap md:px-3 md:py-2.5 md:text-sm ${
                   active
                     ? "border-blue-600 text-blue-600 font-medium"
                     : "border-transparent text-gray-500 hover:text-gray-800"
                 }`}
               >
-                {l.label}
+                <NavIcon name={l.icon} />
+                <span className="max-w-full truncate text-[9px] leading-tight md:text-sm">{l.label}</span>
               </Link>
             );
           })}
